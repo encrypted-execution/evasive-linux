@@ -79,6 +79,12 @@ fi
 
 echo "Effective randomization config:"
 grep -E "^CONFIG_(LIVEPATCH|RANDOMIZE_BASE|RANDOMIZE_MEMORY|VMAP_STACK|RANDOMIZE_KSTACK|RANDSTRUCT|SLAB_FREELIST|SHUFFLE_PAGE)" .config
+# Fail loudly if olddefconfig silently dropped a requested knob
+# (this happened with RANDOMIZE_BASE/MEMORY and SLAB_FREELIST_*).
+for c in RELOCATABLE RANDOMIZE_BASE RANDOMIZE_MEMORY \
+         SLAB_FREELIST_RANDOM SLAB_FREELIST_HARDENED; do
+    grep -q "^CONFIG_${c}=y" .config || { echo "FAIL: CONFIG_${c} not =y"; exit 1; }
+done
 
 echo "=== Building bzImage + modules ==="
 make -j"$(nproc)" bzImage  2>&1 | tail -3
