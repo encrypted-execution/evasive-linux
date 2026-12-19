@@ -1,12 +1,26 @@
-# arXiv preprint source
+# Paper source: Live-Patching as Moving-Target Defense
 
-LaTeX source for the evasive-linux arXiv submission.
+LaTeX source for the evasive-linux preprint:
+*Live-Patching as Moving-Target Defense: Continuous In-Kernel Code
+Re-Randomization with Post-Supersession Honey-Trap Tripwires*,
+Archishmat Gore (Encrypted Execution).
+
+## Status
+
+Published on Zenodo, December 18, 2026:
+DOI [10.5281/zenodo.25402889](https://doi.org/10.5281/zenodo.25402889)
+(CC BY 4.0). Submitted as-is to THCon 2027 (Regular paper);
+notification February 12, 2027, conference April 29–30, 2027,
+Toulouse.
+
+This source is the published version (14 pages). It supersedes the
+earlier 12-page draft previously stored here.
 
 ## Files
 
-- `main.tex` — the paper. Compiles to ~12 pages.
-- `refs.bib` — BibTeX bibliography (33 references).
-- `Makefile` — convenience targets (`make`, `make clean`, `make watch`).
+- `main.tex` — the paper.
+- `refs.bib` — BibTeX bibliography.
+- `Makefile` — convenience targets (`make`, `make clean`).
 
 ## Compile
 
@@ -19,7 +33,7 @@ make           # produces main.pdf
 make clean     # remove aux files
 ```
 
-If you don't have `make`, the equivalent sequence is:
+Equivalent without `make`:
 
 ```bash
 pdflatex main
@@ -28,52 +42,14 @@ pdflatex main
 pdflatex main
 ```
 
-## arXiv submission checklist
-
-When ready to submit at <https://arxiv.org/submit>:
-
-1. **Compile locally**, verify `main.pdf` looks correct.
-2. **Choose primary category** `cs.CR` (Cryptography and Security).
-   Secondary: `cs.OS` (Operating Systems).
-3. **Bundle** for upload — arXiv wants a tarball or zip of the
-   source. The minimum set is `main.tex` and `refs.bib`. arXiv
-   re-compiles on their side; do not include `main.pdf` or `.bbl`
-   files in the upload (unless their compiler can't reproduce
-   yours).
-4. **Abstract** — copy from the paper's `\begin{abstract}` block
-   into arXiv's abstract field. Keep formatting markdown-free (arXiv
-   strips LaTeX in the abstract field).
-5. **Title** — copy from `\title{}`.
-6. **Author** — currently `Archis Gore`. Co-authors? Add to `\author`.
-7. **License** — Apache-2.0 already inherits from the project; on
-   arXiv pick "CC BY 4.0" or "arXiv perpetual non-exclusive license"
-   to match.
-8. **Comments field** — suggested: "12 pages. Source, demos, and
-   reproducible CI at github.com/encrypted-execution/evasive-linux".
-
-## Pre-submission review pass
-
-Before submitting, do at least these:
-
-- [ ] Re-read §3 (threat model) and §6 (limitations) for honesty.
-      Anything overclaimed?
-- [ ] Verify every citation in `refs.bib` is reachable; especially
-      check that the venue + year are correct.
-- [ ] Run `chktex main.tex` if available; address any warnings.
-- [ ] Check that captured demo output in §5 (Evaluation) matches the
-      current repo HEAD's CI artifacts.
-- [ ] Ask one trusted reviewer for feedback before submission. arXiv
-      preprints are publicly indexed forever; first version sets the
-      anchor.
-
 ## Notes for future revisions
 
-- The paper currently has zero microbenchmarks. The natural v2 adds
-  measurements of `klp_enable_patch → klp_complete_transition`
-  latency, the per-cycle overhead of `register_kprobe` /
-  `unregister_kprobe`, and a coverage analysis of which fraction of
-  vmlinux is re-randomizable.
-- The paper presents the kprobe-based honey-trap as the practical
-  baseline and mentions INT3-carpet and synthetic-gadget-bait
-  variants as future work. If either variant lands in the repo, it
-  belongs in §4 (Design).
+- The paper has zero microbenchmarks. A v2 could add
+  `klp_enable_patch → klp_complete_transition` latency, per-cycle
+  `register_kprobe` / `unregister_kprobe` overhead, and coverage
+  analysis of which fraction of vmlinux is re-randomizable.
+- The kprobe-based honey-trap is the practical baseline; INT3-carpet
+  and synthetic-gadget-bait variants are future work. If either
+  lands in the repo, it belongs in the Design section.
+- Fixes to the published version go out as a new Zenodo version
+  (v1.1) under the same concept DOI, not by silently editing v1.0.

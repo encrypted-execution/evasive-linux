@@ -2,6 +2,7 @@
 
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
+\usepackage{lmodern}
 \usepackage[margin=1in]{geometry}
 \usepackage[hidelinks]{hyperref}
 \usepackage{microtype}
@@ -32,7 +33,7 @@ with Post-Supersession Honey-Trap Tripwires}
 \author[1]{Archis Gore}
 \affil[1]{Encrypted Execution \quad \texttt{me@archisgore.com}}
 
-\date{May 2026}
+\date{December 2026}
 
 \begin{document}
 \maketitle
@@ -266,9 +267,11 @@ The construction does \emph{not} defend against:
 \item Just-in-time code-reuse (JIT-ROP) \cite{jit_rop,snow_zombie}
 when the rerandomization cadence exceeds the attacker's leak-and-build
 time. Ahmed et al.\ \cite{ahmed_rerand} measured this empirically:
-function-level rerand must complete within roughly 1.5--2.4 seconds
-to stay ahead of practical JIT-ROP. Our cadence is on the slow edge
-of this regime.
+function-level rerand must complete within roughly 1.5--3.5 seconds
+to stay ahead of practical JIT-ROP. Our measured cycle floor is far
+inside this bound on an idle kernel (\S\ref{sec:microbench});
+whether production convergence stays inside it is open
+(\S\ref{sec:limitations}).
 \item Data-only attacks. We move code, not data.
 \item Pure side channels that observe behavior without referencing
 specific code addresses.
@@ -384,7 +387,14 @@ RANDKSTACK~\cite{pax_randkstack} equivalent),
 \texttt{CONFIG\_SLAB\_FREELIST\_RANDOM=y},
 \texttt{CONFIG\_SHUFFLE\_PAGE\_ALLOCATOR=y}, and full GCC-plugin
 struct-layout randomization (\texttt{CONFIG\_GCC\_PLUGIN\_RANDSTRUCT=y},
-\texttt{CONFIG\_RANDSTRUCT\_FULL=y}). A per-build randstruct seed is
+\texttt{CONFIG\_RANDSTRUCT\_FULL=y}). Two further settings are
+load-bearing and easy to lose silently: \texttt{CONFIG\_RELOCATABLE=y}
+(without it, \texttt{olddefconfig} drops \texttt{RANDOMIZE\_BASE}
+and \texttt{RANDOMIZE\_MEMORY} from a \texttt{tinyconfig} base) and
+\texttt{CONFIG\_SLUB\_TINY} disabled (it blocks
+\texttt{SLAB\_FREELIST\_RANDOM}). We verified the effective
+\texttt{.config} and the per-boot randomized kernel base for the
+measurements in \S\ref{sec:eval}. A per-build randstruct seed is
 generated from \texttt{/dev/urandom} before the kernel is compiled.
 \end{itemize}
 
@@ -496,11 +506,13 @@ job. Anyone can verify the result with one command:
 \section{Evaluation}
 \label{sec:eval}
 
-We make claims about \emph{feasibility} and \emph{behavioral
-correctness}, not yet about microbenchmark overhead at high
-rerandomization frequencies. Open question 1
-(\S\ref{sec:limitations}) is whether the latency floor is
-practically usable; we have not yet measured it directly.
+We make claims about \emph{feasibility}, \emph{behavioral
+correctness}, and a first microbenchmark of the per-generation
+cycle cost (\S\ref{sec:microbench}). The microbenchmark runs under
+emulation on an idle minimal kernel, so it bounds the mechanism's
+floor rather than predicting production cadence; whether the floor
+survives a production task population is open question 1
+(\S\ref{sec:limitations}).
 
 \subsection{Five Distinct Placements}
 
@@ -562,16 +574,103 @@ evasive-linux lp_02: HONEY-TRAP at 0xffffffffa0000027 disarmed
 \end{lstlisting}
 
 \subsection{KASLR-on-KASLR}
+\label{sec:kaslr}
 
 The kernel is built with the full randomization stack
 (\texttt{RANDSTRUCT\_FULL}, \texttt{RANDOMIZE\_BASE},
 \texttt{RANDOMIZE\_MEMORY}, \texttt{VMAP\_STACK},
-\texttt{RANDOMIZE\_KSTACK\_OFFSET}). Across boots, the module region's
-base shifts, so the absolute generation addresses are different from
-the example above; the inter-generation deltas remain similar. The
+\texttt{RANDOMIZE\_KSTACK\_OFFSET},
+\texttt{SLAB\_FREELIST\_RANDOM}), and we verified it is effective
+rather than merely requested: across three boots of the measurement
+kernel, \texttt{\_text} landed at \texttt{0xffffffff85600000},
+\texttt{0xffffffff8c800000}, and \texttt{0xffffffff8b800000}
+(link address \texttt{0xffffffff81000000}), and the module region
+base shifted likewise, so absolute generation addresses differ per
+boot while inter-generation deltas remain similar. The
 livepatch-driven re-randomization stacks atop boot-time randomization
 multiplicatively: an attacker who somehow recovers KASLR base still
 faces fresh per-generation placement.
+
+\subsection{Microbenchmarks: Cycle Cost and Cadence Floor}
+\label{sec:microbench}
+
+We instrumented the livepatch template with \texttt{ktime\_get\_ns()}
+timestamps around \texttt{klp\_enable\_patch()},
+\texttt{register\_kprobe()}, and \texttt{unregister\_kprobe()}, and
+streamed 30 generations back-to-back with no inter-generation sleep,
+polling \texttt{/sys/kernel/livepatch/lp\_NN/transition} from the
+init script to time consistency-model convergence. Three boots,
+90 cycles total. Environment: QEMU 8.2.2, TCG emulation (no KVM),
+2~vCPUs (\texttt{qemu64,+rdrand}, so KASLR has an entropy source),
+2~GiB RAM, Linux 6.6.30 tinyconfig-derived kernel as in
+\S\ref{sec:impl} with the full randomization stack verified
+effective (\S\ref{sec:kaslr}), busybox initramfs, otherwise idle
+system.
+TCG emulation inflates absolute latencies relative to bare metal and
+an idle tinyconfig system has far fewer tasks to converge than a
+production kernel; these numbers are therefore a feasibility floor
+for the mechanism, not a production cadence prediction.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lrrrrr}
+\toprule
+Quantity & $n$ & min & median & p95 & max \\
+\midrule
+\texttt{klp\_enable\_patch()}        & 90 & 1.28 & 1.43 & 2.04 & 15.42 \\
+\texttt{register\_kprobe()}          & 87 & 4.73 & 5.23 & 6.24 & 11.13 \\
+\texttt{unregister\_kprobe()}        & 87 & 4.40 & 5.12 & 7.41 & 12.04 \\
+\texttt{insmod} wall time            & 90 & 20.44 & 22.60 & 29.08 & 46.31 \\
+Transition convergence               & 90 & 11.33 & 12.46 & 15.42 & 18.87 \\
+Full cycle (load $\rightarrow$ converged) & 90 & 32.01 & 35.11 & 41.85 & 64.01 \\
+\bottomrule
+\end{tabular}
+\caption{Per-generation costs in milliseconds. \texttt{insmod} wall
+time includes module load, \texttt{klp\_enable\_patch()}, and
+\texttt{register\_kprobe()}. Transition convergence is measured from
+\texttt{insmod} return until the sysfs \texttt{transition} flag
+clears. QEMU/TCG, idle tinyconfig system; see text for caveats.}
+\label{tab:microbench}
+\end{table}
+
+Three observations. First, the consistency model is not the
+bottleneck on a quiet system: convergence (median 12.5\,ms) is the
+same order as module loading itself, and the full
+load-to-converged cycle completes in a median 35\,ms --- two orders
+of magnitude inside the 1.5--3.5\,s re-randomization interval upper
+bound Ahmed et al.\ \cite{ahmed_rerand} derive for JIT-ROP gadget
+convergence. Whether this survives a production task population,
+long-sleeping kernel threads, and real workload is the open question
+of \S\ref{sec:limitations}; the mechanism itself imposes no
+seconds-scale floor. Second, the honey-trap is cheap to maintain:
+arming and disarming a kprobe each cost a median $\approx$5.2\,ms
+under emulation, dominated by \texttt{text\_poke\_bp} synchronization
+rather than by anything specific to this construction. Third, all
+30 generations in each boot landed at distinct addresses
+(inter-generation delta 0x7000 bytes), with the module region
+itself randomized per boot (generation~1 at
+\texttt{0xffffffffc00f9000}, \texttt{0xffffffffc0323000}, and
+\texttt{0xffffffffc0232000} in the three boots), and the attacker
+dispatch to generation~1 fired generation~2's trap in every boot,
+reproducing \S5.2 at 30-generation scale.
+
+\subsection{Coverage Upper Bound}
+
+Section~\ref{sec:limitations} hypothesizes 60--80\% of
+\texttt{vmlinux} is re-randomizable by function count. As a first
+measurement, we counted symbols in the built kernel: 15{,}033 text
+symbols, of which 10{,}769 have an ftrace \texttt{mcount} site
+(\texttt{\_\_start\_mcount\_loc}--\texttt{\_\_stop\_mcount\_loc}),
+i.e.\ 71.6\% are redirectable by livepatch in principle. This is an
+upper bound: inlining at callsites, tail calls, \texttt{notrace}
+functions, and functions resident on perpetual-sleep stacks subtract
+further, and 3.8\% of text symbols are compiler clones
+(\texttt{.part.}/\texttt{.isra.}/\texttt{.constprop.}) whose patching
+semantics need care. It is also a tinyconfig kernel; a distribution
+kernel's fraction will differ. The measurement is consistent with
+the hypothesized range but does not by itself establish the
+achievable coverage.
+
 
 \section{Limitations and Open Questions}
 \label{sec:limitations}
@@ -579,15 +678,18 @@ faces fresh per-generation placement.
 \subsection{Cadence Floor}
 
 The unified consistency model \cite{poimboeuf_consistency} converges
-``usually within a few seconds'' per upstream documentation. The
-lower bound is governed by long-sleeping kernel threads
-(\texttt{kthreadd}, idle workers) and IPI cost. Sysfs exposes a
-\texttt{force} knob to break stuck transitions. Practical cadence is
-plausibly 1--10 seconds per cycle; sub-second is probably out of
-reach with the current consistency model. JIT-ROP measurements
-\cite{ahmed_rerand} place the danger threshold at 1.5--2.4 seconds
-for function-level rerand, so this defense is on the slow edge of
-the regime. Block-granular re-randomization within livepatch (in the
+``usually within a few seconds'' per upstream documentation. Our
+microbenchmark (\S\ref{sec:microbench}) measures a median 35\,ms
+full cycle and 12.5\,ms transition convergence --- but on an idle
+minimal kernel under emulation, with few tasks to converge. On a
+production system the lower bound will be governed by long-sleeping
+kernel threads (\texttt{kthreadd}, idle workers) and IPI cost, and
+could plausibly reach the 1--10 second range; sysfs exposes a
+\texttt{force} knob to break stuck transitions. JIT-ROP measurements
+\cite{ahmed_rerand} place the danger threshold at 1.5--3.5 seconds
+for function-level rerand. Whether production convergence stays
+inside that bound is the central open measurement; the mechanism
+itself imposes no seconds-scale floor. Block-granular re-randomization within livepatch (in the
 spirit of Remix \cite{remix}) is a natural next step.
 
 \subsection{Coverage Gap}
@@ -665,7 +767,8 @@ A productive decade of work: TASR \cite{tasr} re-randomizes on
 I/O-boundary events on the insight that disclosure becomes dangerous
 only when its result crosses a trust boundary. Shuffler \cite{shuffler}
 runs an asynchronous shuffle thread in-process and demonstrates
-millisecond-cadence on x86\_64 with 7--15\% overhead. Readactor
+a 50\,ms shuffle interval on x86\_64 with 14.9\% overhead on
+SPEC CPU. Readactor
 \cite{readactor} pairs randomization with execute-only memory and
 trampoline indirection. Isomeron \cite{isomeron} flips a coin per
 indirect call between two semantically identical replicas. CodeArmor
@@ -674,15 +777,22 @@ gadgets into it (the closest userspace cousin of our work). RuntimeASLR
 \cite{runtimeaslr} remaps the post-\texttt{fork} child to defeat
 BlindROP. Stabilizer \cite{stabilizer} introduced the rerand-as-PRNG
 methodology for benchmarking. Smokestack \cite{smokestack} extends to
-the stack. CoDaRR \cite{codarr} extends to data masks. None of these
-target the kernel.
+the stack. CoDaRR \cite{codarr} extends to data masks. Rave
+\cite{rave} re-randomizes a running program's state out-of-process,
+combining static binary instrumentation with CRIU migration and
+\texttt{userfaultfd} handling, at roughly 200\,ms additional
+overhead per re-randomization epoch. None of these target the
+kernel.
 
 \subsection{Kernel-Side Rerandomization}
 
 This is the sparse part of the literature. Giuffrida et al.\
 \cite{giuffrida} demonstrate continuous rerand of the MINIX 3
-microkernel with 5\% steady-state overhead, 10\% at 5-second cadence;
-the microkernel design is essential to their approach. KASLR in
+microkernel with under 5\% average overhead (4.8\% on SPEC);
+periodic rerandomization overhead was barely noticeable at
+latencies above 20 seconds, rising to 42.7\% on SPEC at a
+1-second latency. The microkernel design is essential to their
+approach. KASLR in
 mainline Linux is base-only and broken by a sequence of side-channel
 attacks \cite{hund_prefetch,gruss_prefetch,drk,entrybleed}. FGKASLR
 \cite{fgkaslr} extends to function granularity at boot time only; it
