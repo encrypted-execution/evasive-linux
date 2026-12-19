@@ -16,6 +16,11 @@ Toulouse.
 This source is the published version (14 pages). It supersedes the
 earlier 12-page draft previously stored here.
 
+Note: the author name in this source was corrected post-publication
+from "Archis Gore" to "Archishmat Gore" for consistency with the
+Zenodo record. The published Zenodo PDF is unchanged; a corrected
+PDF would go out as a new Zenodo version if desired.
+
 ## Files
 
 - `main.tex` — the paper.
