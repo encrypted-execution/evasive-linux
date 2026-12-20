@@ -28,17 +28,19 @@ static struct task_struct *attacker_task;
 static int attacker_thread(void *data)
 {
 	int (*fn)(void *, void *);
+	int ret;
 
 	fn = (int (*)(void *, void *))addr;
 	pr_info("attacker: dispatching call to %px ...\n", (void *)addr);
 	/* This invocation should trip the honey-trap kprobe registered by
-	 * a later livepatch generation at the same address. The bad-args
-	 * call (NULL, NULL) will probably oops *after* the kprobe fires
-	 * because the superseded cmdline_proc_show body dereferences its
-	 * seq_file argument; that's fine — the trap log already arrived,
-	 * and the oops is isolated to this kthread, not init. */
-	(void)fn(NULL, NULL);
-	pr_info("attacker: call to %px returned normally\n", (void *)addr);
+	 * a later livepatch generation at the same address, which logs us
+	 * and diverts the call so it returns -EACCES. If the trap is NOT
+	 * armed, the superseded cmdline_proc_show body actually runs and
+	 * oopses on the NULL seq_file (isolated to this kthread) — so an
+	 * "attacker: call ... returned -13" line with no oops is the proof
+	 * that the stale pointer was both detected and defeated. */
+	ret = fn(NULL, NULL);
+	pr_info("attacker: call to %px returned %d\n", (void *)addr, ret);
 	return 0;
 }
 

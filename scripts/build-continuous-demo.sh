@@ -81,8 +81,13 @@ echo "Effective randomization config:"
 grep -E "^CONFIG_(LIVEPATCH|RANDOMIZE_BASE|RANDOMIZE_MEMORY|VMAP_STACK|RANDOMIZE_KSTACK|RANDSTRUCT|SLAB_FREELIST|SHUFFLE_PAGE)" .config
 # Fail loudly if olddefconfig silently dropped a requested knob
 # (this happened with RANDOMIZE_BASE/MEMORY and SLAB_FREELIST_*).
-for c in RELOCATABLE RANDOMIZE_BASE RANDOMIZE_MEMORY \
-         SLAB_FREELIST_RANDOM SLAB_FREELIST_HARDENED; do
+# Every knob the README advertises for demo 03 must actually be =y.
+for c in LIVEPATCH KPROBES \
+         RELOCATABLE RANDOMIZE_BASE RANDOMIZE_MEMORY \
+         VMAP_STACK RANDOMIZE_KSTACK_OFFSET RANDOMIZE_KSTACK_OFFSET_DEFAULT \
+         STACKPROTECTOR_STRONG \
+         SLAB_FREELIST_RANDOM SLAB_FREELIST_HARDENED SHUFFLE_PAGE_ALLOCATOR \
+         RANDSTRUCT_FULL; do
     grep -q "^CONFIG_${c}=y" .config || { echo "FAIL: CONFIG_${c} not =y"; exit 1; }
 done
 
@@ -155,16 +160,19 @@ echo "  Continuous in-kernel rerandomization + honey-traps"
 echo "==============================================================="
 echo
 
-# Confirm the boot was randomized — KASLR base + module-region randomization.
+# Prove the boot was actually randomized (not just configured): show
+# where kernel text landed this boot. 0xffffffff81000000 is the fixed,
+# un-randomized default; anything else means KASLR moved the kernel.
 echo "[ENV] Kernel layout entropy:"
-KBASE=$(/bin/busybox dmesg | /bin/busybox grep -i "Kernel Offset\|KASLR\|randomize" \
-        | /bin/busybox head -3)
-if [ -n "${KBASE}" ]; then
-    echo "${KBASE}" | /bin/busybox sed 's|^|      |'
+KTEXT=$(/bin/busybox grep " _text$" /proc/kallsyms | /bin/busybox cut -d" " -f1)
+echo "      kernel _text this boot: ${KTEXT}"
+if [ -z "${KTEXT}" ] || [ "${KTEXT}" = "ffffffff81000000" ] \
+   || [ "${KTEXT}" = "0000000000000000" ]; then
+    echo "      KASLR: NOT IN EFFECT"
 else
-    echo "      (KASLR/randomization log lines below console loglevel; dmesg has them)"
+    echo "      KASLR: ACTIVE (kernel base randomized at boot)"
 fi
-echo "      Randstruct + KASLR + KSTACK_OFFSET + slab-shuffle active per build config."
+echo "      Also built in: randstruct, KSTACK_OFFSET, slab/page shuffle, VMAP_STACK."
 echo
 
 echo "==============================================================="

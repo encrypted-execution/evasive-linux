@@ -12,8 +12,9 @@
  *   3. Optionally, if module-parameter `poison_addr` is non-zero,
  *      registers a kprobe-based honey-trap at that address — typically
  *      the previous patch's now-superseded replacement function.
- *      Any call to the superseded address fires the trap and logs the
- *      caller via pr_warn.
+ *      Any call to the superseded address fires the trap, logs the
+ *      caller via pr_warn, and is blocked (returns -EACCES without
+ *      executing the superseded body).
  *
  * License: GPL-2.0
  */
@@ -30,12 +31,35 @@ MODULE_PARM_DESC(poison_addr,
 		 "replacement function. If non-zero, a kprobe-based "
 		 "honey-trap is armed at this address.");
 
+/*
+ * Where a trapped call is diverted to. Same signature as
+ * cmdline_proc_show; refuses with -EACCES so the stale body never runs.
+ * notrace: must not itself be an ftrace/kprobe site.
+ */
+static noinline notrace int evasive_trap_reject(struct seq_file *m, void *v)
+{
+	return -EACCES;
+}
+
+/*
+ * Honey-trap handler. The probe sits at the superseded function's
+ * entry, so the top of the stack is the return address into whoever
+ * made the stale call — that is the caller we log (regs->ip would only
+ * name the trapped function itself). Then the call is BLOCKED: we
+ * redirect execution to evasive_trap_reject, which returns -EACCES to
+ * the caller, and return 1 to tell kprobes we changed regs->ip (no
+ * single-step of the original instruction). The superseded code never
+ * executes.
+ */
 static int evasive_trap_pre_handler(struct kprobe *p, struct pt_regs *regs)
 {
+	unsigned long ret_addr = *(unsigned long *)kernel_stack_pointer(regs);
+
 	pr_warn("evasive-linux HONEY-TRAP: superseded patch @NN@ hit at %px "
-		"(caller=%pS)\n",
-		p->addr, (void *)regs->ip);
-	return 0;
+		"(caller=%pS) -- call BLOCKED, returning -EACCES\n",
+		p->addr, (void *)ret_addr);
+	regs->ip = (unsigned long)evasive_trap_reject;
+	return 1;
 }
 
 static struct kprobe evasive_trap_kp = {

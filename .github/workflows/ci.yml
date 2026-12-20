@@ -158,10 +158,39 @@ jobs:
               grep -q "evasive-linux lp_${nn}: HONEY-TRAP armed at" build/qemu-03.log \
                   || (echo "FAIL: lp_${nn} did not arm honey-trap"; tail -50 build/qemu-03.log; exit 1)
           done
-          # The killshot: attacker invocation fires the trap installed by lp_02.
+          # The 5 placements must be pairwise distinct (the whole point).
+          N=$(grep -o "evasive-linux lp_0[1-5]: new_func at [0-9a-f]*" build/qemu-03.log \
+                | awk '{print $NF}' | sort -u | wc -l)
+          test "${N}" -eq 5 \
+              || (echo "FAIL: expected 5 distinct placements, got ${N}"; exit 1)
+          # KASLR must actually be in effect at runtime, not just configured.
+          grep -q "KASLR: ACTIVE" build/qemu-03.log \
+              || (echo "FAIL: kernel booted at the fixed default base (no KASLR)"; grep "_text this boot" build/qemu-03.log; exit 1)
+          # The killshot: attacker invocation fires the trap installed by lp_02 ...
           grep -q "evasive-linux HONEY-TRAP: superseded patch 02 hit at" build/qemu-03.log \
               || (echo "FAIL: honey-trap did not fire on attacker invocation"; tail -50 build/qemu-03.log; exit 1)
+          # ... names the real caller (the attacker), not the trapped function ...
+          grep "HONEY-TRAP: superseded patch 02 hit" build/qemu-03.log | grep -q "caller=attacker_thread" \
+              || (echo "FAIL: honey-trap did not identify the attacker as caller"; grep "HONEY-TRAP:" build/qemu-03.log; exit 1)
+          # ... and BLOCKS the call: attacker gets -EACCES, stale body never runs.
+          grep -Eq "attacker: call to [0-9a-f]+ returned -13" build/qemu-03.log \
+              || (echo "FAIL: stale call was not blocked with -EACCES"; grep "attacker:" build/qemu-03.log; exit 1)
+          if grep -Eq "BUG: |Oops:" build/qemu-03.log; then
+              echo "FAIL: kernel oopsed (stale code executed?)"; grep -A5 -E "BUG: |Oops:" build/qemu-03.log; exit 1
+          fi
           echo "Demo 03: PASS"
+
+      - name: Boot demo 03 again and assert KASLR re-randomized the base
+        run: |
+          set -o pipefail
+          TIMEOUT=180 INITRD=build/rootfs-continuous.cpio.gz \
+              bash scripts/run-qemu.sh 2>&1 | tee build/qemu-03-boot2.log >/dev/null
+          T1=$(grep -o "_text this boot: [0-9a-f]*" build/qemu-03.log | awk '{print $NF}')
+          T2=$(grep -o "_text this boot: [0-9a-f]*" build/qemu-03-boot2.log | awk '{print $NF}')
+          echo "boot1 _text=${T1} boot2 _text=${T2}"
+          test -n "${T1}" -a -n "${T2}" -a "${T1}" != "${T2}" \
+              || (echo "FAIL: kernel base identical across boots"; exit 1)
+          echo "KASLR across boots: PASS"
 
       - name: Upload artifacts
         if: always()
@@ -174,6 +203,7 @@ jobs:
             build/attacker.ko
             build/rootfs-continuous.cpio.gz
             build/qemu-03.log
+            build/qemu-03-boot2.log
           retention-days: 7
 
   # ──────────────────────────────────────────────────────────────────
