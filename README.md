@@ -25,12 +25,21 @@ cd evasive-linux
 make demo-03            # build kernel + 5 patches + attacker, boot in QEMU
 ```
 
-If you see the line `evasive-linux HONEY-TRAP: superseded patch 02 hit
-at …` in the QEMU output, the thesis just ran end-to-end on your
-machine.
+If you see these lines in the QEMU output, the thesis just ran
+end-to-end on your machine:
 
-The first build is ~15 minutes and ~5 GB of intermediate state. Once
-the Docker image is cached, subsequent runs are faster.
+```
+KASLR: ACTIVE (kernel base randomized at boot)
+evasive-linux HONEY-TRAP: superseded patch 02 hit at … (caller=attacker_thread+…) -- call BLOCKED, returning -EACCES
+attacker: call to … returned -13, stale code output: ''
+```
+
+The stale pointer was detected, the attacker was named, and the call
+was refused: the superseded code never ran.
+
+The first build is ~10–15 minutes and ~5 GB of intermediate state
+(measured ~9 min on an Apple Silicon Mac via Docker Desktop's amd64
+emulation). Once the Docker image is cached, subsequent runs are faster.
 
 ---
 
@@ -40,7 +49,7 @@ the Docker image is cached, subsequent runs are faster.
 |---|---|---|---|
 | [01](#demo-01--single-livepatch) | A vanilla, self-compiled Linux kernel can be live-patched once and the patch can be cleanly reverted. | `make demo-01` | ~10 min |
 | [02](#demo-02--two-livepatches-at-distinct-addresses) | Two consecutive livepatches place their replacement functions at *different* kernel addresses — the precondition for continuous rerandomization. | `make demo-02` | ~10 min |
-| [03 + 03b](#demo-03--03b--continuous-rerandomization--honey-traps) | A kernel built with every randomization knob enabled streams five livepatch generations atomic-replacing each other, each one arming a `kprobe`-based honey-trap at its predecessor's now-superseded address. An attacker module deliberately invokes the first generation's stale pointer; the trap fires and the kernel logs the intrusion with caller info. | `make demo-03` | ~15 min |
+| [03 + 03b](#demo-03--03b--continuous-rerandomization--honey-traps) | A kernel built with every randomization knob enabled streams five livepatch generations atomic-replacing each other, each one arming a `kprobe`-based honey-trap at its predecessor's now-superseded address. An attacker module deliberately invokes the first generation's stale pointer; the trap fires, logs the attacker as the caller, and blocks the call (`-EACCES`) so the stale code never executes. | `make demo-03` | ~15 min |
 
 ---
 
@@ -56,8 +65,10 @@ the Docker image is cached, subsequent runs are faster.
 - **~15 minutes** for the first cold build. Subsequent runs reuse the
   cached Docker image and are faster.
 
-The demos run on Linux/amd64 native (CI), Linux/arm64 (Rosetta or
-QEMU-user-mode), and macOS arm64 (Docker Desktop's Rosetta layer).
+The demos run on Linux/amd64 native (CI) and macOS arm64 (Docker
+Desktop's amd64 emulation for the build, QEMU TCG for the boot;
+demo 03 verified end-to-end this way). Linux/arm64 hosts need amd64
+emulation (binfmt / QEMU user-mode) for the build container; untested.
 
 ---
 
@@ -142,46 +153,86 @@ each other in sequence. Each new generation arms a **kprobe-based
 honey-trap** at the previous generation's now-superseded function
 address. A final `attacker.ko` (kthread-isolated) deliberately invokes
 the very first generation's stale pointer — the trap fires, the
-intrusion is logged, with the caller identified.
+intrusion is logged with the caller identified, and the call is
+diverted to return `-EACCES` instead of executing the superseded body.
 
 ```bash
 make demo-03
 ```
 
-Expected output (abridged):
+Expected output (abridged, from a real run; addresses differ every
+boot because KASLR is in effect):
 
 ```
-kprobes: kprobe jump-optimization is enabled. All kprobes are optimized if possible.
+[ENV] Kernel layout entropy:
+      kernel _text this boot: ffffffffb4e00000
+      KASLR: ACTIVE (kernel base randomized at boot)
 
-[Gen 01] insmod lp_01.ko (no honey-trap on first generation)
-         placement: ffffffffa0000023
+[Gen 01] insmod lp_01.ko (no honey-trap on first generation) ...
+         placement: ffffffffc03a0043
 
-[Gen 02] insmod lp_02.ko poison_addr=0xffffffffa0000023
-         placement: ffffffffa0007023
-         trap:      HONEY-TRAP armed at ffffffffa0000023
+[Gen 02] insmod lp_02.ko poison_addr=0xffffffffc03a0043 ...
+         placement: ffffffffc03a7043
+         trap:      HONEY-TRAP armed at ffffffffc03a0043
 
-[Gen 03] insmod lp_03.ko poison_addr=0xffffffffa0007023
-         placement: ffffffffa0010023
-         trap:      HONEY-TRAP armed at ffffffffa0007023
+[Gen 03] insmod lp_03.ko poison_addr=0xffffffffc03a7043 ...
+         placement: ffffffffc03b0043
+         trap:      HONEY-TRAP armed at ffffffffc03a7043
 
-[Gen 04] insmod lp_04.ko poison_addr=0xffffffffa0010023
-         placement: ffffffffa0019023
-         trap:      HONEY-TRAP armed at ffffffffa0010023
+[Gen 04] insmod lp_04.ko poison_addr=0xffffffffc03b0043 ...
+         placement: ffffffffc03b9043
+         trap:      HONEY-TRAP armed at ffffffffc03b0043
 
-[Gen 05] insmod lp_05.ko poison_addr=0xffffffffa0019023
-         placement: ffffffffa0020023
-         trap:      HONEY-TRAP armed at ffffffffa0019023
+[Gen 05] insmod lp_05.ko poison_addr=0xffffffffc03b9043 ...
+         placement: ffffffffc03c0043
+         trap:      HONEY-TRAP armed at ffffffffc03b9043
 
-Loading attacker.ko addr=0xffffffffa0000023
-  attacker: dispatching call to ffffffffa0000023 ...
-  evasive-linux HONEY-TRAP: superseded patch 02 hit at ffffffffa0000027 (caller=evasive_lp_01_cmdline_show+0x5/0x18 [lp_01])
+Loading attacker.ko addr=0xffffffffc03a0043
+attacker: dispatching call to ffffffffc03a0043 ...
+evasive-linux HONEY-TRAP: superseded patch 02 hit at ffffffffc03a0047 (caller=attacker_thread+0x26/0x3f [attacker]) -- call BLOCKED, returning -EACCES
+attacker: call to ffffffffc03a0043 returned -13, stale code output: ''
+
+layout-attacker: read at ffffffff814322c0 FAILED (-14) -- hardcoded address is wrong
+
+[NEGATIVE] stale-pointer injection: BLOCKED
+[NEGATIVE] hardcoded-layout read: DEFEATED
+[SUCCESS] legit caller reaches current generation: OK
+[SUCCESS] userland workload: OK
 ```
 
-That last line is the thesis running end-to-end: code that the
+Those last lines are the thesis running end-to-end: code that the
 attacker remembered from a previous generation is no longer where the
 kernel routes anyone legitimate. When the attacker reaches for that
-stale address, the kernel logs the event with the caller identified.
-**Every cycle leaves a tripwire.**
+stale address, the kernel logs the event with the attacker identified
+as the caller and refuses the call. **Every cycle leaves a tripwire.**
+
+### How CI proves it (and proves the proof can fail)
+
+`scripts/assert-demo-03.sh` runs on every push and PR, against three
+boots of the same kernel and modules:
+
+| Boot | Test | Must show |
+|---|---|---|
+| protected | **success** | all 5 generations load at distinct addresses, 4 traps armed, a legitimate `/proc/cmdline` reader still reaches the current generation, a userland workload gives correct output, no oops |
+| protected | **negative** | KASLR active; the stale-pointer call is trapped, attributed to `attacker_thread`, and returns `-13` with *no* output from the superseded code; a read at `linux_banner`'s System.map address (a hardcoded-layout attack) misses |
+| control: `nokaslr evasive_unprotected` | **control** | both injections *succeed*: the stale call runs the old code (`returned 0, stale code output: 'evasive-linux lp_01 …'`) and the hardcoded read returns `Linux version …`; the negative test must *fail* on this log |
+
+A fourth boot checks that KASLR put the kernel at a different base.
+Run the same checks locally after `make demo-03`:
+
+```bash
+TIMEOUT=180 INITRD=build/rootfs-continuous.cpio.gz bash scripts/run-qemu.sh > build/qemu-03.log 2>&1
+bash scripts/assert-demo-03.sh success  build/qemu-03.log
+bash scripts/assert-demo-03.sh negative build/qemu-03.log
+APPEND="console=ttyS0 panic=5 loglevel=7 no_hash_pointers nokaslr evasive_unprotected" \
+  TIMEOUT=180 INITRD=build/rootfs-continuous.cpio.gz bash scripts/run-qemu.sh > build/qemu-03-control.log 2>&1
+bash scripts/assert-demo-03.sh control  build/qemu-03-control.log
+```
+
+**Scope of the demo.** Each trap is a single kprobe on the superseded
+function's *entry*; a jump into the middle of a stale body (a ROP-style
+gadget) is not caught yet. Carpeting whole dead bodies with `INT3` is
+open question 4 below.
 
 ---
 
@@ -267,12 +318,14 @@ evasive-linux/
 │   ├── Makefile                     # obj-m += lp1 lp2 lp_01..05 attacker
 │   ├── lp1.c, lp2.c                 # demo 02 — two named replacements
 │   ├── lp_template.c                # demo 03 — @NN@/@MSG@-templated source
-│   └── attacker.c                   # demo 03b — kthread-isolated stale-pointer dispatcher
+│   ├── attacker.c                   # demo 03b — stale-pointer dispatcher; reports what the call returned
+│   └── layout_attacker.c            # negative test — reads a hardcoded (System.map) kernel address
 ├── scripts/
 │   ├── build-livepatch-demo.sh      # demo 01 orchestrator
 │   ├── build-double-livepatch-demo.sh   # demo 02
 │   ├── build-continuous-demo.sh     # demo 03 (kernel + 5 patches + attacker)
-│   └── run-qemu.sh                  # boot helper; env: KERNEL, INITRD, APPEND, TIMEOUT, MEM
+│   ├── run-qemu.sh                  # boot helper; env: KERNEL, INITRD, APPEND, TIMEOUT, MEM
+│   └── assert-demo-03.sh            # success / negative / control assertions used by CI
 └── research/
     ├── 00-linux-livepatch-internals.md
     ├── 01-continuous-rerandomization-prior-art.md

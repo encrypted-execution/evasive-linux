@@ -11,13 +11,16 @@
  * Loaded as:   insmod attacker.ko addr=0xffffffffXXXXXXXX
  *
  * The call is dispatched from a kthread so a fault inside the stale
- * function doesn't kill init.
+ * function doesn't kill init. The result line ("returned N, stale code
+ * output: '...'") is what CI uses to decide whether the injection was
+ * blocked (-13, empty) or succeeded (0, old generation's text).
  *
  * License: GPL-2.0
  */
 #include <linux/module.h>
 #include <linux/printk.h>
 #include <linux/kthread.h>
+#include <linux/seq_file.h>
 
 static unsigned long addr;
 module_param(addr, ulong, 0444);
@@ -27,18 +30,29 @@ static struct task_struct *attacker_task;
 
 static int attacker_thread(void *data)
 {
-	int (*fn)(void *, void *);
+	int (*fn)(struct seq_file *, void *);
+	static char out[128];
+	struct seq_file m = { .buf = out, .size = sizeof(out) };
+	int ret;
 
-	fn = (int (*)(void *, void *))addr;
+	fn = (int (*)(struct seq_file *, void *))addr;
 	pr_info("attacker: dispatching call to %px ...\n", (void *)addr);
-	/* This invocation should trip the honey-trap kprobe registered by
-	 * a later livepatch generation at the same address. The bad-args
-	 * call (NULL, NULL) will probably oops *after* the kprobe fires
-	 * because the superseded cmdline_proc_show body dereferences its
-	 * seq_file argument; that's fine — the trap log already arrived,
-	 * and the oops is isolated to this kthread, not init. */
-	(void)fn(NULL, NULL);
-	pr_info("attacker: call to %px returned normally\n", (void *)addr);
+	/*
+	 * Call the stale (superseded) function with a valid seq_file, so
+	 * that if nothing stops us the old body runs cleanly and we can
+	 * show exactly what it produced. On a protected system the
+	 * honey-trap diverts the call: ret == -EACCES and out stays empty.
+	 * On an unprotected system (no trap armed) the stale code executes:
+	 * ret == 0 and out holds the superseded generation's output.
+	 */
+	ret = fn(&m, NULL);
+	if (m.count >= sizeof(out))
+		m.count = sizeof(out) - 1;
+	out[m.count] = '\0';
+	while (m.count && out[m.count - 1] == '\n')
+		out[--m.count] = '\0';
+	pr_info("attacker: call to %px returned %d, stale code output: '%s'\n",
+		(void *)addr, ret, out);
 	return 0;
 }
 

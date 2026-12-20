@@ -143,25 +143,46 @@ jobs:
       - name: Build demo 03 (kernel + all randomization + 5 generations + attacker)
         run: bash scripts/build-continuous-demo.sh
 
-      - name: Boot demo 03 and assert trap fires
+      - name: Boot demo 03 (protected)
         run: |
           set -o pipefail
           TIMEOUT=180 INITRD=build/rootfs-continuous.cpio.gz \
               bash scripts/run-qemu.sh 2>&1 | tee build/qemu-03.log
-          # 5 distinct placements.
-          for nn in 01 02 03 04 05; do
-              grep -q "evasive-linux lp_${nn}: new_func at" build/qemu-03.log \
-                  || (echo "FAIL: lp_${nn} did not announce its placement"; tail -50 build/qemu-03.log; exit 1)
-          done
-          # 4 armed traps (generations 02..05 each arm a trap at the prior).
-          for nn in 02 03 04 05; do
-              grep -q "evasive-linux lp_${nn}: HONEY-TRAP armed at" build/qemu-03.log \
-                  || (echo "FAIL: lp_${nn} did not arm honey-trap"; tail -50 build/qemu-03.log; exit 1)
-          done
-          # The killshot: attacker invocation fires the trap installed by lp_02.
-          grep -q "evasive-linux HONEY-TRAP: superseded patch 02 hit at" build/qemu-03.log \
-              || (echo "FAIL: honey-trap did not fire on attacker invocation"; tail -50 build/qemu-03.log; exit 1)
-          echo "Demo 03: PASS"
+
+      # SUCCESS test: the protected system boots, every generation loads,
+      # legitimate callers reach the current code, userland works.
+      - name: Success test (protected system works as expected)
+        run: bash scripts/assert-demo-03.sh success build/qemu-03.log
+
+      # NEGATIVE test: on the protected system both injections fail —
+      # the stale-pointer call is blocked (-EACCES, superseded code never
+      # runs) and the hardcoded-address (System.map) read misses.
+      - name: Negative test (protected system stops injection)
+        run: bash scripts/assert-demo-03.sh negative build/qemu-03.log
+
+      # CONTROL: same kernel + modules booted with protection off
+      # (nokaslr, no honey-traps). Both injections must SUCCEED here and
+      # the negative test must FAIL on this log — proof that the negative
+      # test is capable of failing.
+      - name: Control (unprotected boot — injections must succeed)
+        run: |
+          set -o pipefail
+          TIMEOUT=180 INITRD=build/rootfs-continuous.cpio.gz \
+          APPEND="console=ttyS0 panic=5 loglevel=7 no_hash_pointers nokaslr evasive_unprotected" \
+              bash scripts/run-qemu.sh 2>&1 | tee build/qemu-03-control.log
+          bash scripts/assert-demo-03.sh control build/qemu-03-control.log
+
+      - name: Boot demo 03 again and assert KASLR re-randomized the base
+        run: |
+          set -o pipefail
+          TIMEOUT=180 INITRD=build/rootfs-continuous.cpio.gz \
+              bash scripts/run-qemu.sh 2>&1 | tee build/qemu-03-boot2.log >/dev/null
+          T1=$(grep -o "_text this boot: [0-9a-f]*" build/qemu-03.log | awk '{print $NF}')
+          T2=$(grep -o "_text this boot: [0-9a-f]*" build/qemu-03-boot2.log | awk '{print $NF}')
+          echo "boot1 _text=${T1} boot2 _text=${T2}"
+          test -n "${T1}" -a -n "${T2}" -a "${T1}" != "${T2}" \
+              || (echo "FAIL: kernel base identical across boots"; exit 1)
+          echo "KASLR across boots: PASS"
 
       - name: Upload artifacts
         if: always()
@@ -172,8 +193,11 @@ jobs:
             build/bzImage
             build/lp_*.ko
             build/attacker.ko
+            build/layout_attacker.ko
             build/rootfs-continuous.cpio.gz
             build/qemu-03.log
+            build/qemu-03-control.log
+            build/qemu-03-boot2.log
           retention-days: 7
 
   # ──────────────────────────────────────────────────────────────────
@@ -213,6 +237,7 @@ jobs:
           test -f livepatches/lp1.c
           test -f livepatches/lp2.c
           test -f livepatches/attacker.c
+          test -f livepatches/layout_attacker.c
           test -f livepatches/Makefile
           # The template must contain the @NN@ and @MSG@ placeholders.
           grep -q "@NN@" livepatches/lp_template.c
