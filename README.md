@@ -191,6 +191,13 @@ Loading attacker.ko addr=0xffffffffc03a0043
 attacker: dispatching call to ffffffffc03a0043 ...
 evasive-linux HONEY-TRAP: superseded patch 02 hit at ffffffffc03a0047 (caller=attacker_thread+0x26/0x3f [attacker]) -- call BLOCKED, returning -EACCES
 attacker: call to ffffffffc03a0043 returned -13, stale code output: ''
+
+layout-attacker: read at ffffffff814322c0 FAILED (-14) -- hardcoded address is wrong
+
+[NEGATIVE] stale-pointer injection: BLOCKED
+[NEGATIVE] hardcoded-layout read: DEFEATED
+[SUCCESS] legit caller reaches current generation: OK
+[SUCCESS] userland workload: OK
 ```
 
 Those last lines are the thesis running end-to-end: code that the
