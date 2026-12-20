@@ -15,6 +15,7 @@
 obj-m += lp1.o
 obj-m += lp2.o
 obj-m += attacker.o
+obj-m += layout_attacker.o
 
 # Generated modules — only when present.
 ifneq ($(wildcard $(M)/lp_01.c),)

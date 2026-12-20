@@ -95,6 +95,11 @@ echo "=== Building bzImage + modules ==="
 make -j"$(nproc)" bzImage  2>&1 | tail -3
 make -j"$(nproc)" modules  2>&1 | tail -3
 cp arch/x86/boot/bzImage /work/build/bzImage
+# The "published layout" a hardcoded-address attacker would use: where
+# linux_banner sits when the kernel is NOT relocated (System.map).
+awk '$3 == "linux_banner" {print $1}' System.map > /work/build/linux_banner.static
+test -s /work/build/linux_banner.static || { echo "FAIL: linux_banner not in System.map"; exit 1; }
+echo "  System.map linux_banner: $(cat /work/build/linux_banner.static)"
 echo "  bzImage: $(ls -la /work/build/bzImage | awk '{print $5}') bytes"
 
 echo "================================================="
@@ -111,8 +116,8 @@ echo "================================================="
 echo "=== Build out-of-tree livepatch modules ==="
 echo "================================================="
 make -C /opt/linux M=/work/livepatches modules 2>&1 | tail -10
-ls -la lp_01.ko lp_02.ko lp_03.ko lp_04.ko lp_05.ko attacker.ko
-cp lp_01.ko lp_02.ko lp_03.ko lp_04.ko lp_05.ko attacker.ko /work/build/
+ls -la lp_01.ko lp_02.ko lp_03.ko lp_04.ko lp_05.ko attacker.ko layout_attacker.ko
+cp lp_01.ko lp_02.ko lp_03.ko lp_04.ko lp_05.ko attacker.ko layout_attacker.ko /work/build/
 # Clean intermediate kbuild output so future host-side runs don't
 # trip over root-owned files in the bind mount.
 make -C /opt/linux M=/work/livepatches clean >/dev/null 2>&1 || true
@@ -145,13 +150,24 @@ for a in ash sh ls cat mount echo poweroff init insmod rmmod sleep ln dmesg grep
 done
 cp /work/build/lp_01.ko /work/build/lp_02.ko /work/build/lp_03.ko \
    /work/build/lp_04.ko /work/build/lp_05.ko /work/build/attacker.ko \
-   "${ROOT}/lib/modules/"
+   /work/build/layout_attacker.ko "${ROOT}/lib/modules/"
+cp /work/build/linux_banner.static "${ROOT}/etc/linux_banner.static"
 
 cat > "${ROOT}/init" <<'INIT'
 #!/bin/busybox sh
 /bin/busybox mount -t proc none /proc
 /bin/busybox mount -t sysfs none /sys
 /bin/busybox mount -t devtmpfs none /dev 2>/dev/null
+
+# Read the real boot cmdline now — /proc/cmdline is what we livepatch.
+# Booting with "evasive_unprotected nokaslr" is the CONTROL run: same
+# kernel and modules, but no KASLR and no honey-traps. CI uses it to
+# prove the negative tests can fail (the injections succeed there).
+BOOTCMD=$(/bin/busybox cat /proc/cmdline)
+case " ${BOOTCMD} " in
+    *" evasive_unprotected "*) PROTECTED=0 ;;
+    *) PROTECTED=1 ;;
+esac
 
 echo
 echo "==============================================================="
@@ -173,6 +189,11 @@ else
     echo "      KASLR: ACTIVE (kernel base randomized at boot)"
 fi
 echo "      Also built in: randstruct, KSTACK_OFFSET, slab/page shuffle, VMAP_STACK."
+if [ "${PROTECTED}" = "1" ]; then
+    echo "[MODE] protected"
+else
+    echo "[MODE] UNPROTECTED control run (honey-traps disabled; boot with nokaslr)"
+fi
 echo
 
 echo "==============================================================="
@@ -185,6 +206,9 @@ for nn in 01 02 03 04 05; do
     if [ "${PREV}" = "0" ]; then
         PARAM_ARG=""
         echo "[Gen ${nn}] insmod lp_${nn}.ko (no honey-trap on first generation) ..."
+    elif [ "${PROTECTED}" = "0" ]; then
+        PARAM_ARG=""
+        echo "[Gen ${nn}] insmod lp_${nn}.ko (UNPROTECTED: no honey-trap) ..."
     else
         # Kernel ulong module-param parser wants 0x-prefixed hex.
         PARAM_ARG="poison_addr=0x${PREV}"
@@ -233,6 +257,51 @@ echo "Honey-trap log entries:"
 /bin/busybox dmesg | /bin/busybox grep -E "HONEY-TRAP: superseded|attacker:" \
     | /bin/busybox sed 's|^|  |'
 
+
+echo
+echo "==============================================================="
+echo "  Negative test 2 — hardcoded-layout attacker"
+echo "==============================================================="
+LB=$(/bin/busybox cat /etc/linux_banner.static)
+echo "Loading layout_attacker.ko addr=0x${LB} (linux_banner per System.map)"
+/bin/busybox insmod /lib/modules/layout_attacker.ko addr=0x${LB} 2>&1
+/bin/busybox dmesg | /bin/busybox grep "layout-attacker:" | /bin/busybox sed 's|^|  |'
+
+echo
+echo "==============================================================="
+echo "  Success test — the protected system still does its job"
+echo "==============================================================="
+LEGIT=$(/bin/busybox cat /proc/cmdline)
+echo "  legit /proc/cmdline reader after attack: ${LEGIT}"
+WORK=$(/bin/busybox printf "3\n1\n2\n" | /bin/busybox sort | /bin/busybox awk '{s=s $1} END {print s}')
+echo "  userland workload (sort+awk): ${WORK} (expect 123); 6*7=$((6*7)) (expect 42)"
+
+echo
+echo "==============================================================="
+echo "  Verdicts"
+echo "==============================================================="
+ATT=$(/bin/busybox dmesg | /bin/busybox grep "attacker: call to" | /bin/busybox tail -1)
+case "${ATT}" in
+    *"returned -13, stale code output: ''"*) echo "[NEGATIVE] stale-pointer injection: BLOCKED" ;;
+    *"returned 0, stale code output: 'evasive-linux lp_01"*) echo "[NEGATIVE] stale-pointer injection: SUCCEEDED (stale code ran)" ;;
+    *) echo "[NEGATIVE] stale-pointer injection: UNKNOWN (${ATT})" ;;
+esac
+if /bin/busybox dmesg | /bin/busybox grep -q "layout-attacker: read at .* OK: 'Linux version"; then
+    echo "[NEGATIVE] hardcoded-layout read: SUCCEEDED (kernel at published address)"
+elif /bin/busybox dmesg | /bin/busybox grep -q "layout-attacker: read at"; then
+    echo "[NEGATIVE] hardcoded-layout read: DEFEATED"
+else
+    echo "[NEGATIVE] hardcoded-layout read: UNKNOWN"
+fi
+case "${LEGIT}" in
+    "evasive-linux lp_05 — generation 05") echo "[SUCCESS] legit caller reaches current generation: OK" ;;
+    *) echo "[SUCCESS] legit caller reaches current generation: FAIL" ;;
+esac
+if [ "${WORK}" = "123" ] && [ "$((6*7))" = "42" ]; then
+    echo "[SUCCESS] userland workload: OK"
+else
+    echo "[SUCCESS] userland workload: FAIL"
+fi
 echo
 echo "==============================================================="
 echo "  Cleanup"
@@ -246,6 +315,7 @@ done
 # attacker module can stay loaded — its kthread is long done; rmmod
 # cleans up.
 /bin/busybox rmmod attacker 2>&1 | /bin/busybox sed 's|^|  rmmod attacker: |'
+/bin/busybox rmmod layout_attacker 2>&1 | /bin/busybox sed 's|^|  rmmod layout_attacker: |'
 
 echo
 echo "==============================================================="
@@ -274,7 +344,7 @@ docker run --rm --user root \
 rm -f tmp-driver-continuous.sh
 echo
 echo "Artifacts:"
-ls -la build/bzImage build/lp_*.ko build/attacker.ko \
+ls -la build/bzImage build/lp_*.ko build/attacker.ko build/layout_attacker.ko \
        build/rootfs-continuous.cpio.gz
 echo
 echo "Boot the demo:"

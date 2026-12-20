@@ -31,7 +31,7 @@ end-to-end on your machine:
 ```
 KASLR: ACTIVE (kernel base randomized at boot)
 evasive-linux HONEY-TRAP: superseded patch 02 hit at … (caller=attacker_thread+…) -- call BLOCKED, returning -EACCES
-attacker: call to … returned -13
+attacker: call to … returned -13, stale code output: ''
 ```
 
 The stale pointer was detected, the attacker was named, and the call
@@ -190,7 +190,7 @@ boot because KASLR is in effect):
 Loading attacker.ko addr=0xffffffffc03a0043
 attacker: dispatching call to ffffffffc03a0043 ...
 evasive-linux HONEY-TRAP: superseded patch 02 hit at ffffffffc03a0047 (caller=attacker_thread+0x26/0x3f [attacker]) -- call BLOCKED, returning -EACCES
-attacker: call to ffffffffc03a0043 returned -13
+attacker: call to ffffffffc03a0043 returned -13, stale code output: ''
 ```
 
 Those last lines are the thesis running end-to-end: code that the
@@ -199,10 +199,28 @@ kernel routes anyone legitimate. When the attacker reaches for that
 stale address, the kernel logs the event with the attacker identified
 as the caller and refuses the call. **Every cycle leaves a tripwire.**
 
-CI asserts all of this on every push: KASLR active at runtime (and a
-different kernel base on a second boot), five pairwise-distinct
-placements, four armed traps, the trap naming `attacker_thread` as
-caller, the attacker receiving `-13`, and no kernel oops.
+### How CI proves it (and proves the proof can fail)
+
+`scripts/assert-demo-03.sh` runs on every push and PR, against three
+boots of the same kernel and modules:
+
+| Boot | Test | Must show |
+|---|---|---|
+| protected | **success** | all 5 generations load at distinct addresses, 4 traps armed, a legitimate `/proc/cmdline` reader still reaches the current generation, a userland workload gives correct output, no oops |
+| protected | **negative** | KASLR active; the stale-pointer call is trapped, attributed to `attacker_thread`, and returns `-13` with *no* output from the superseded code; a read at `linux_banner`'s System.map address (a hardcoded-layout attack) misses |
+| control: `nokaslr evasive_unprotected` | **control** | both injections *succeed*: the stale call runs the old code (`returned 0, stale code output: 'evasive-linux lp_01 …'`) and the hardcoded read returns `Linux version …`; the negative test must *fail* on this log |
+
+A fourth boot checks that KASLR put the kernel at a different base.
+Run the same checks locally after `make demo-03`:
+
+```bash
+TIMEOUT=180 INITRD=build/rootfs-continuous.cpio.gz bash scripts/run-qemu.sh > build/qemu-03.log 2>&1
+bash scripts/assert-demo-03.sh success  build/qemu-03.log
+bash scripts/assert-demo-03.sh negative build/qemu-03.log
+APPEND="console=ttyS0 panic=5 loglevel=7 no_hash_pointers nokaslr evasive_unprotected" \
+  TIMEOUT=180 INITRD=build/rootfs-continuous.cpio.gz bash scripts/run-qemu.sh > build/qemu-03-control.log 2>&1
+bash scripts/assert-demo-03.sh control  build/qemu-03-control.log
+```
 
 **Scope of the demo.** Each trap is a single kprobe on the superseded
 function's *entry*; a jump into the middle of a stale body (a ROP-style
@@ -293,12 +311,14 @@ evasive-linux/
 │   ├── Makefile                     # obj-m += lp1 lp2 lp_01..05 attacker
 │   ├── lp1.c, lp2.c                 # demo 02 — two named replacements
 │   ├── lp_template.c                # demo 03 — @NN@/@MSG@-templated source
-│   └── attacker.c                   # demo 03b — stale-pointer dispatcher; reports the call's return value
+│   ├── attacker.c                   # demo 03b — stale-pointer dispatcher; reports what the call returned
+│   └── layout_attacker.c            # negative test — reads a hardcoded (System.map) kernel address
 ├── scripts/
 │   ├── build-livepatch-demo.sh      # demo 01 orchestrator
 │   ├── build-double-livepatch-demo.sh   # demo 02
 │   ├── build-continuous-demo.sh     # demo 03 (kernel + 5 patches + attacker)
-│   └── run-qemu.sh                  # boot helper; env: KERNEL, INITRD, APPEND, TIMEOUT, MEM
+│   ├── run-qemu.sh                  # boot helper; env: KERNEL, INITRD, APPEND, TIMEOUT, MEM
+│   └── assert-demo-03.sh            # success / negative / control assertions used by CI
 └── research/
     ├── 00-linux-livepatch-internals.md
     ├── 01-continuous-rerandomization-prior-art.md
