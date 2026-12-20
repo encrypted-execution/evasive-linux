@@ -5,9 +5,10 @@
 
 A Linux distribution whose **running kernel rearranges its own code in
 memory on a continuous schedule**. Every cycle, the layout in `.text`
-is different. Pointers an attacker captured a moment ago can be made
-into honey-traps that log the instant any control flow attempts to use
-them.
+is different. Pointers an attacker captured a moment ago are turned
+into honey-traps: the instant control flow reaches one, the kernel
+refuses the call (`-EACCES`) and logs who made it. The stale code never
+runs.
 
 Sibling project to
 [encrypted-linux](https://github.com/encrypted-execution/encrypted-linux).
@@ -34,8 +35,8 @@ evasive-linux HONEY-TRAP: superseded patch 02 hit at … (caller=attacker_thread
 attacker: call to … returned -13, stale code output: ''
 ```
 
-The stale pointer was detected, the attacker was named, and the call
-was refused: the superseded code never ran.
+The stale pointer was caught, the attacker was named, and the call was
+refused: the superseded code never ran.
 
 The first build is ~10–15 minutes and ~5 GB of intermediate state
 (measured ~9 min on an Apple Silicon Mac via Docker Desktop's amd64
@@ -153,8 +154,36 @@ each other in sequence. Each new generation arms a **kprobe-based
 honey-trap** at the previous generation's now-superseded function
 address. A final `attacker.ko` (kthread-isolated) deliberately invokes
 the very first generation's stale pointer — the trap fires, the
-intrusion is logged with the caller identified, and the call is
-diverted to return `-EACCES` instead of executing the superseded body.
+call is diverted to return `-EACCES` instead of executing the
+superseded body, and the kernel logs the attacker as the caller.
+
+### The trap blocks, not just logs
+
+Earlier versions of the trap only **logged** the hit and then let the
+call go through. The superseded body ran anyway. In the demo that showed
+up as an oops in the attacker's thread, and CI passed regardless. A
+log-only trap is an alarm that goes off after the attacker's code has
+already run. It also named the wrong caller: it reported the trapped
+function itself rather than whoever made the stale call.
+
+Now the kprobe handler on a superseded entry point does three things:
+
+1. **Reads the real caller.** At function entry, the top of the stack
+   is the return address into whoever made the call, so the log line
+   names the attacker (`caller=attacker_thread+0x26/0x3f [attacker]`).
+2. **Blocks the call.** It points the saved instruction pointer at a
+   stub that returns `-EACCES` and tells kprobes not to single-step the
+   original instruction. The superseded body never executes, and the
+   caller gets an ordinary error code back instead of a crash.
+3. **Leaves legitimate traffic alone.** Legitimate callers are already
+   routed by ftrace to the current generation and never touch a
+   superseded address, so blocking costs them nothing. CI checks this
+   explicitly (see below).
+
+Why block: the point of moving code is that a pointer the attacker
+learned earlier should be worthless. If the stale body can still run,
+it isn't worthless; it has only been flagged. Blocking makes the stale
+pointer worthless and still records the attempt.
 
 ```bash
 make demo-03
@@ -203,8 +232,9 @@ layout-attacker: read at ffffffff814322c0 FAILED (-14) -- hardcoded address is w
 Those last lines are the thesis running end-to-end: code that the
 attacker remembered from a previous generation is no longer where the
 kernel routes anyone legitimate. When the attacker reaches for that
-stale address, the kernel logs the event with the attacker identified
-as the caller and refuses the call. **Every cycle leaves a tripwire.**
+stale address, the kernel refuses the call and logs the event with the
+attacker identified as the caller. **Every cycle leaves a tripwire, and
+the tripwire is also a locked door.**
 
 ### How CI proves it (and proves the proof can fail)
 
@@ -217,6 +247,9 @@ boots of the same kernel and modules:
 | protected | **negative** | KASLR active; the stale-pointer call is trapped, attributed to `attacker_thread`, and returns `-13` with *no* output from the superseded code; a read at `linux_banner`'s System.map address (a hardcoded-layout attack) misses |
 | control: `nokaslr evasive_unprotected` | **control** | both injections *succeed*: the stale call runs the old code (`returned 0, stale code output: 'evasive-linux lp_01 …'`) and the hardcoded read returns `Linux version …`; the negative test must *fail* on this log |
 
+The negative test is specifically a test of *blocking*. A trap that
+only logged would fail it, because the superseded body would run and
+`stale code output` would be non-empty, exactly as in the control boot.
 A fourth boot checks that KASLR put the kernel at a different base.
 Run the same checks locally after `make demo-03`:
 
@@ -230,9 +263,36 @@ bash scripts/assert-demo-03.sh control  build/qemu-03-control.log
 ```
 
 **Scope of the demo.** Each trap is a single kprobe on the superseded
-function's *entry*; a jump into the middle of a stale body (a ROP-style
-gadget) is not caught yet. Carpeting whole dead bodies with `INT3` is
-open question 4 below.
+function's *entry*. It catches and blocks calls to a function's start.
+It does **not** catch a jump into the middle of a stale body (a
+ROP-style gadget); such a jump runs the old instructions unhindered.
+Carpeting whole dead bodies with `INT3` is open question 4 below.
+
+### Threat model
+
+**Attacker:** has a kernel control-flow or arbitrary-read primitive.
+Holds information learned earlier: a code pointer captured before the
+last rerandomization cycle, or addresses taken from the published image
+(System.map / a vmlinux built from this repo).
+
+**What the demo defends against, and how CI proves it:**
+
+| Attack | Defense | Protected result | Unprotected control |
+|---|---|---|---|
+| Call a function pointer captured before the last cycle | livepatch moved the code; honey-trap on the old entry **blocks** the call | `returned -13`, old code never runs, caller logged | `returned 0`, old code runs |
+| Use a kernel address from the published image | KASLR (plus the other randomization knobs) | read faults (`-EFAULT`) | read returns `Linux version …` |
+
+**Not defended (yet):**
+- Jumps into the middle of a superseded body (see scope above).
+- An attacker who reads the *current* layout. Without
+  `lockdown=confidentiality`, `/proc/kallsyms`, `/proc/kcore`, perf and
+  ftrace reveal it to root; the demo itself reads `/proc/kallsyms`
+  (open question 5).
+- Only one function (`cmdline_proc_show`) is rerandomized in the demo,
+  not all of `.text` (open questions 2–3).
+- The "attacker" is a kernel module, which a real attacker would not
+  be able to load. It stands in for a control-flow primitive so that
+  the attack is reproducible.
 
 ---
 
@@ -256,7 +316,9 @@ honey surface.** Fill them with `INT3` and any pre-randomization
 gadget pointer that survived in an attacker's working memory becomes
 a trap. The defender gets two compounded effects from one mechanism:
 **rerandomization invalidates stale pointers; honey-poisoning catches
-their use.**
+and refuses their use.** (In the demo, the trap is one kprobe per
+superseded entry point that blocks the call; full-body `INT3` poisoning
+is still open.)
 
 ---
 
@@ -341,8 +403,8 @@ evasive-linux/
 | When | Build time | Runtime |
 | Granularity | Every contract (syscall, ABI, errno, /proc, EI_OSABI, struct) | Function code layout |
 | Cardinality | Per-build (one dialect per image) | Per-cycle (many layouts per boot) |
-| Defense | Stale tooling can't compile or run | Stale pointers can't dereference |
-| Telemetry | None (silent rejection) | Yes (honey-trap on poisoned dead code) |
+| Defense | Stale tooling can't compile or run | Calls through stale function pointers are trapped and refused (`-EACCES`); published addresses are wrong (KASLR) |
+| Telemetry | None (silent rejection) | Yes (every blocked call is logged with its caller) |
 | Seed source | `./seed` file (HMAC-SHA256 labels) | Kernel PRNG per cycle, optionally chained to the encrypted-linux master seed |
 
 Both projects share the
