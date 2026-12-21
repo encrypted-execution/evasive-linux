@@ -250,7 +250,9 @@ boots of the same kernel and modules:
 The negative test is specifically a test of *blocking*. A trap that
 only logged would fail it, because the superseded body would run and
 `stale code output` would be non-empty, exactly as in the control boot.
-A fourth boot checks that KASLR put the kernel at a different base.
+Further boots (up to 3 in total) check that KASLR put the kernel at a
+different base; the check fails only if every boot lands on the same
+base, so a chance collision does not fail CI but `nokaslr` does.
 Run the same checks locally after `make demo-03`:
 
 ```bash

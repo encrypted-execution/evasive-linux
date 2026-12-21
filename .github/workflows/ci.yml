@@ -172,17 +172,13 @@ jobs:
               bash scripts/run-qemu.sh 2>&1 | tee build/qemu-03-control.log
           bash scripts/assert-demo-03.sh control build/qemu-03-control.log
 
+      # Boot again (up to 3 boots total) until the kernel base differs.
+      # Fails only if every boot lands on the same _text, so a 1-in-~500
+      # same-slot collision can't flake CI but nokaslr still fails.
       - name: Boot demo 03 again and assert KASLR re-randomized the base
         run: |
-          set -o pipefail
           TIMEOUT=180 INITRD=build/rootfs-continuous.cpio.gz \
-              bash scripts/run-qemu.sh 2>&1 | tee build/qemu-03-boot2.log >/dev/null
-          T1=$(grep -o "_text this boot: [0-9a-f]*" build/qemu-03.log | awk '{print $NF}')
-          T2=$(grep -o "_text this boot: [0-9a-f]*" build/qemu-03-boot2.log | awk '{print $NF}')
-          echo "boot1 _text=${T1} boot2 _text=${T2}"
-          test -n "${T1}" -a -n "${T2}" -a "${T1}" != "${T2}" \
-              || (echo "FAIL: kernel base identical across boots"; exit 1)
-          echo "KASLR across boots: PASS"
+              bash scripts/check-kaslr-boots.sh build/qemu-03.log 3
 
       - name: Upload artifacts
         if: always()
@@ -197,7 +193,7 @@ jobs:
             build/rootfs-continuous.cpio.gz
             build/qemu-03.log
             build/qemu-03-control.log
-            build/qemu-03-boot2.log
+            build/qemu-03-boot*.log
           retention-days: 7
 
   # ──────────────────────────────────────────────────────────────────
