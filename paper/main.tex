@@ -48,7 +48,8 @@ observe that under livepatch's atomic-replace mode, the
 now-superseded code remains mapped and executable in module memory,
 forming a natural surface for kprobe-based tripwires: any control
 transfer to a previous generation's now-stale function address is, by
-construction, illegitimate, and can be logged with caller information.
+construction, illegitimate, and can be refused outright and logged with
+caller information.
 We demonstrate both ideas in a working open-source prototype,
 \emph{evasive-linux}, that streams five livepatch generations under a
 QEMU-booted Linux 6.6 kernel built with every modern randomization
@@ -56,11 +57,14 @@ knob enabled (KASLR base and memory, \texttt{RANDSTRUCT\_FULL},
 \texttt{RANDOMIZE\_KSTACK\_OFFSET}, slab freelist randomization). A
 final attacker module deliberately dispatches a call to the first
 generation's superseded address; the honey-trap installed by the
-second generation fires and the kernel logs the intrusion with the
-caller identified. To our knowledge this is the first publicly
+second generation fires, diverts the call so that it returns
+\texttt{-EACCES} without executing a single instruction of the
+superseded body, and logs the intrusion with the attacker identified as
+the caller. An unprotected control boot of the same artifacts shows the
+same call executing the stale code. To our knowledge this is the first publicly
 documented use of the Linux livepatch subsystem as a non-CVE
 moving-target transport, and the first construction that converts
-post-supersession dead code into a tripwire. Adelie [ASPLOS 2022] is
+post-supersession dead code into a blocking tripwire. Adelie [ASPLOS 2022] is
 the closest prior work; it covers Linux modules only, uses bespoke
 remapping rather than livepatch, and does not include a deception
 component. We discuss the achievable cadence floor, the
@@ -121,7 +125,7 @@ ftrace handler routes all legitimate callers of, say,
 legitimate path. An attacker whose memory disclosure leaked the
 previous generation's address now holds a pointer that, if used,
 indicates malice. This is a natural surface for a kprobe-based
-tripwire, in the spirit of Crane et al.'s position
+tripwire that both refuses and records such a call, in the spirit of Crane et al.'s position
 \cite{boobytrap} that every defense should be paired with a trap.
 \end{enumerate}
 
@@ -136,13 +140,19 @@ replacement at a different kernel-virtual address under unmodified
 upstream kernel infrastructure.
 \item \textbf{A novel honey-trap construction.} Each new generation
 registers a kprobe at the previous generation's now-superseded
-function entry, whose \texttt{pre\_handler} logs any control transfer
-to that location with full caller information. We demonstrate the
-trap firing end-to-end against a simulated stale-pointer attacker.
+function entry, whose \texttt{pre\_handler} \emph{blocks} any call
+arriving there (the caller receives \texttt{-EACCES}; the superseded
+body never executes) and logs it with the real caller identified. We
+demonstrate the trap blocking a simulated stale-pointer attacker
+end-to-end, and show the same call succeeding on an unprotected control
+boot.
 \item \textbf{An end-to-end QEMU-reproducible demonstration} with
 CI-validated GitHub Actions workflow that builds the kernel, the
-livepatch modules, the busybox initramfs, boots the image, and
-asserts the trap log line on every push.
+livepatch modules, the busybox initramfs, boots the image, and on
+every push asserts that the protected system works (success test), that
+the stale-pointer call is blocked and a hardcoded-address read misses
+(negative test), and that both attacks succeed on an unprotected control
+boot (so the negative test is capable of failing).
 \item \textbf{An honest survey of the prior art} (\S\ref{sec:related})
 across the userspace continuous-rerand line, the much sparser kernel
 line, and the deception-defense subfield, identifying two specific
@@ -151,7 +161,8 @@ unexplored angles that this work addresses.
 
 \paragraph{Scope and posture.} This is a research prototype, not
 production hardening. We are transparent about the engineering
-obstacles that remain (\S\ref{sec:limitations}): the convergence-cadence
+obstacles that remain (\S\ref{sec:limitations}): the entry-only
+granularity of the trap, the convergence-cadence
 floor inherent in livepatch's consistency model, the coverage gap
 created by inlining and tail-call optimization, the consistency
 requirements of \texttt{\_\_jump\_table} and \texttt{.altinstructions}
@@ -260,7 +271,8 @@ them reverse the redirection).
 \end{itemize}
 
 The defense aims to invalidate the disclosure between the leak and
-the hijack, and to detect the hijack attempt when it happens.
+the hijack, and, when the hijack is attempted through a superseded
+function's entry, to refuse it and record who attempted it.
 
 The construction does \emph{not} defend against:
 \begin{itemize}[leftmargin=*]
@@ -272,6 +284,11 @@ to stay ahead of practical JIT-ROP. Our measured cycle floor is far
 inside this bound on an idle kernel (\S\ref{sec:microbench});
 whether production convergence stays inside it is open
 (\S\ref{sec:limitations}).
+\item Control transfers into the \emph{middle} of a superseded body
+(e.g.\ a ROP/JOP gadget inside it). The trap sits at the function
+entry only; a jump past the entry runs the stale instructions
+unhindered. Poisoning entire dead bodies is future work
+(\S\ref{sec:design}).
 \item Data-only attacks. We move code, not data.
 \item Pure side channels that observe behavior without referencing
 specific code addresses.
@@ -303,10 +320,36 @@ additional engineering. We confirm this empirically
 \subsection{Honey-Trap on the Superseded Function}
 
 After loading $P_{i+1}$, immediately install a kprobe at the entry of
-$f_i$. The kprobe's \texttt{pre\_handler} logs the trap with the
-faulting instruction pointer (\texttt{p->addr}) and the caller
-(\texttt{regs->ip}, dereferenced via \texttt{\%pS} for symbolic
-formatting). We use kprobes rather than direct text-patching because:
+$f_i$. When the probe is hit, the kprobe's \texttt{pre\_handler} does
+three things:
+
+\begin{enumerate}[leftmargin=*]
+\item \textbf{Identifies the real caller.} The probe sits at function
+entry, so the top of the stack is the return address into whoever made
+the call; the handler logs it via \texttt{\%pS}, together with the
+probed address (\texttt{p->addr}). (\texttt{regs->ip} would only name
+the trapped function itself.)
+\item \textbf{Blocks the call.} It sets \texttt{regs->ip} to a
+\texttt{notrace} stub with the same signature that returns
+\texttt{-EACCES}, and returns non-zero so that kprobes does not
+single-step the original instruction. Execution resumes in the stub
+with the caller's return address still on the stack; the stub returns
+straight to the caller. No instruction of $f_i$'s body executes.
+\item \textbf{Leaves legitimate traffic alone.} Legitimate callers are
+routed by ftrace to the current generation and never reach $f_i$, so
+blocking costs them nothing.
+\end{enumerate}
+
+\paragraph{Why block rather than log.} The version of this paper
+published as v1.0 described a log-only handler that returned zero and
+let the call proceed. In that design the superseded body still ran: the
+alarm went off \emph{after} the attacker's code had executed (in our
+demo, the attacker's kthread oopsed inside the stale body). The point
+of moving code is that a previously learned pointer should be
+worthless; if the stale body can still be executed, the pointer has
+only been flagged, not neutralized. Blocking makes it worthless and
+still records the attempt. We use kprobes rather than direct
+text-patching because:
 
 \begin{itemize}[leftmargin=*]
 \item \texttt{register\_kprobe()} handles the W$\oplus$X enforcement
@@ -315,8 +358,9 @@ write to its own \texttt{.text} after load; kprobes is one of the
 few well-supported paths.
 \item The kprobe \texttt{pre\_handler} is a clean callback. It runs
 on every hit at the address. The handler can return zero (let the
-original instruction execute) or non-zero (skip), giving us policy
-flexibility we exploit in \S\ref{sec:limitations}.
+original instruction execute) or non-zero after redirecting
+\texttt{regs->ip}, which is how we divert the call to the
+\texttt{-EACCES} stub.
 \item Unregistration is also clean: \texttt{unregister\_kprobe()}
 restores the original instruction byte and removes the trap. We do
 this on $P_{i+1}$'s \texttt{module\_exit}.
@@ -349,7 +393,7 @@ self-protection posture.
 that recognizes our poisoned regions without false-positiving on
 legitimate BUG() or WARN() callsites.
 \item The kprobe path achieves the same observable property (trap
-fires, intrusion logged) with kernel-blessed plumbing.
+fires, call refused, intrusion logged) with kernel-blessed plumbing.
 \end{enumerate}
 
 The kprobe construction we ship is therefore the practical baseline.
@@ -363,8 +407,9 @@ ROPgadget).
 
 The prototype is open source at
 \url{https://github.com/encrypted-execution/evasive-linux}, Apache
-2.0 licensed. Total non-research code is approximately 600 lines of
-shell and C plus a 70-line livepatch source template.
+2.0 licensed. Total non-research code is approximately 1{,}200 lines
+of shell, C, Makefile and Dockerfile (including the CI assertion
+scripts) plus a 140-line livepatch source template, counting comments.
 
 \subsection{Kernel Build}
 
@@ -425,12 +470,19 @@ static struct klp_patch patch = {
     .objs = objs,
     .replace = true,           /* atomic-replace */
 };
+static noinline notrace int
+evasive_trap_reject(struct seq_file *m, void *v) {
+    return -EACCES;
+}
 static int evasive_trap_pre_handler(struct kprobe *p,
                                     struct pt_regs *regs) {
+    unsigned long ret_addr =
+        *(unsigned long *)kernel_stack_pointer(regs);
     pr_warn("evasive-linux HONEY-TRAP: superseded patch @NN@ hit "
-            "at %px (caller=%pS)\n",
-            p->addr, (void *)regs->ip);
-    return 0;
+            "at %px (caller=%pS) -- call BLOCKED, "
+            "returning -EACCES\n", p->addr, (void *)ret_addr);
+    regs->ip = (unsigned long)evasive_trap_reject;
+    return 1;   /* ip changed: do not single-step */
 }
 static struct kprobe evasive_trap_kp = {
     .pre_handler = evasive_trap_pre_handler,
@@ -478,10 +530,21 @@ insmod /lib/modules/attacker.ko addr=0x${FIRST_ADDR}
 
 \texttt{attacker.ko} is intentionally minimal: it accepts an
 \texttt{addr} module parameter, spawns a kthread, and dispatches an
-indirect call through that address. We use a kthread rather than
-\texttt{module\_init} context so that the inevitable NULL dereference
-inside the stale \texttt{cmdline\_proc\_show} (which expects a valid
-\texttt{seq\_file *}) oopses the kthread without killing init.
+indirect call through that address, passing a valid
+\texttt{seq\_file} so that, if nothing stops it, the stale body runs
+cleanly. It then logs the call's return value and whatever the stale
+code wrote: \texttt{-13} and nothing when the trap blocks the call,
+\texttt{0} and the superseded generation's text when it does not. The
+kernel module stands in for a control-flow-hijack primitive so that
+the attack is reproducible; a real attacker could not load one.
+
+A second module, \texttt{layout\_attacker.ko}, models an attacker who
+knows the published image: it reads \texttt{linux\_banner} at its
+build-time \texttt{System.map} address via
+\texttt{copy\_from\_kernel\_nofault}, which faults harmlessly
+(\texttt{-EFAULT}) when KASLR has moved the kernel. Booting with
+\texttt{nokaslr evasive\_unprotected} gives an unprotected control run
+of the same artifacts: no KASLR, and no honey-traps armed.
 
 \subsection{Reproducibility}
 
@@ -493,8 +556,18 @@ on every push:
 \texttt{demo-03}) each build their respective kernel, livepatch
 modules, and initramfs, then boot in QEMU.
 \item Each job asserts the expected \texttt{dmesg} signature.
-demo-03's strict assertion is:
-\texttt{grep -q "evasive-linux HONEY-TRAP: superseded patch 02 hit"}.
+demo-03 runs \texttt{scripts/assert-demo-03.sh} in three modes. On
+the protected boot, the \emph{success} test requires all five
+generations at distinct addresses, four armed traps, a legitimate
+\texttt{/proc/cmdline} reader still reaching the current generation
+after the attack, a correct userland workload, and no oops. The
+\emph{negative} test requires KASLR active at runtime, the trap to name
+\texttt{attacker\_thread} as caller, the stale call to return
+\texttt{-13} with no output from the superseded code, and the
+hardcoded-address read to miss. On the unprotected control boot,
+the \emph{control} test requires both attacks to succeed and the
+negative test to fail on that log. Further boots check that the kernel
+base changes across boots.
 \item A hygiene job runs shellcheck across all shell scripts and
 verifies the research-dossier and config-fragment manifest.
 \end{itemize}
@@ -516,50 +589,79 @@ survives a production task population is open question 1
 
 \subsection{Five Distinct Placements}
 
-Captured on a clean QEMU boot:
+Captured from the CI run of the protected kernel at the repository
+revision this text describes (GitHub Actions run 50683431365):
 
 \begin{lstlisting}
+kernel _text this boot: ffffffffafa00000
+KASLR: ACTIVE (kernel base randomized at boot)
 [Gen 01] insmod lp_01.ko (no honey-trap on first generation)
-         placement: 0xffffffffa0000023
-[Gen 02] insmod lp_02.ko poison_addr=0xffffffffa0000023
-         placement: 0xffffffffa0007023
-         trap:      HONEY-TRAP armed at 0xffffffffa0000023
-[Gen 03] insmod lp_03.ko poison_addr=0xffffffffa0007023
-         placement: 0xffffffffa0010023
-         trap:      HONEY-TRAP armed at 0xffffffffa0007023
-[Gen 04] insmod lp_04.ko poison_addr=0xffffffffa0010023
-         placement: 0xffffffffa0019023
-         trap:      HONEY-TRAP armed at 0xffffffffa0010023
-[Gen 05] insmod lp_05.ko poison_addr=0xffffffffa0019023
-         placement: 0xffffffffa0020023
-         trap:      HONEY-TRAP armed at 0xffffffffa0019023
+         placement: ffffffffc0141043
+[Gen 02] insmod lp_02.ko poison_addr=0xffffffffc0141043
+         placement: ffffffffc0148043
+         trap:      HONEY-TRAP armed at ffffffffc0141043
+[Gen 03] insmod lp_03.ko poison_addr=0xffffffffc0148043
+         placement: ffffffffc0151043
+         trap:      HONEY-TRAP armed at ffffffffc0148043
+[Gen 04] insmod lp_04.ko poison_addr=0xffffffffc0151043
+         placement: ffffffffc015a043
+         trap:      HONEY-TRAP armed at ffffffffc0151043
+[Gen 05] insmod lp_05.ko poison_addr=0xffffffffc015a043
+         placement: ffffffffc0161043
+         trap:      HONEY-TRAP armed at ffffffffc015a043
 \end{lstlisting}
 
 Each generation lands at a distinct kernel-virtual address. The
-inter-generation delta (0x6000--0x9000 bytes) is the module allocator's
+inter-generation delta (0x7000--0x9000 bytes) is the module allocator's
 natural padding plus per-module sections; no extra entropy is
 required beyond the underlying KASLR.
 
-\subsection{Honey-Trap Fires}
+\subsection{Honey-Trap Fires and Blocks}
+\label{sec:trapfires}
 
 Continuing the same boot, the attacker module is loaded and dispatches
 a call to the very first generation's address:
 
 \begin{lstlisting}
-Loading attacker.ko addr=0xffffffffa0000023
-  attacker: dispatching call to 0xffffffffa0000023 ...
-  evasive-linux HONEY-TRAP: superseded patch 02 hit at
-        0xffffffffa0000027 (caller=evasive_lp_01_cmdline_show
-                                  +0x5/0x18 [lp_01])
+Loading attacker.ko addr=0xffffffffc0141043
+attacker: dispatching call to ffffffffc0141043 ...
+evasive-linux HONEY-TRAP: superseded patch 02 hit at
+    ffffffffc0141047 (caller=attacker_thread+0x58/0xe6
+    [attacker]) -- call BLOCKED, returning -EACCES
+attacker: call to ffffffffc0141043 returned -13,
+    stale code output: ''
 \end{lstlisting}
 
-The trap message confirms the kprobe installed by generation 02 (at
-the entry of generation 01's superseded function) fired on the
-attacker's indirect call. The address reported by the trap
-(\texttt{0xffffffffa0000027}) is offset 4 from the function entry
-(\texttt{0xffffffffa0000023}); the offset corresponds to the
-\texttt{endbr64} instruction inserted by the kernel's IBT-enabled
-build, after which the kprobe is allowed to attach.
+The kprobe installed by generation 02 (at the entry of generation 01's
+superseded function) fired on the attacker's indirect call, named the
+attacker's kthread as the caller, and diverted the call: the attacker
+received \texttt{-13} (\texttt{-EACCES}) and the superseded body wrote
+nothing. A legitimate \texttt{/proc/cmdline} read after the attack
+still returned the current generation's output
+(\texttt{evasive-linux lp\_05 --- generation 05}), and the boot
+completed without an oops. The address reported by the trap
+(\texttt{...047}) is offset 4 from the function entry
+(\texttt{...043}): disassembly of \texttt{lp\_01.ko} shows a 4-byte
+\texttt{endbr64} at the entry followed by the \texttt{\_\_fentry\_\_}
+call site, which is where the kprobe attaches.
+
+\paragraph{Unprotected control.} The same artifacts booted with
+\texttt{nokaslr evasive\_unprotected} (no KASLR, no traps armed), same
+CI run:
+
+\begin{lstlisting}
+kernel _text this boot: ffffffff81000000
+attacker: call to ffffffffc0000043 returned 0,
+    stale code output: 'evasive-linux lp_01 - generation 01'
+layout-attacker: read at ffffffff814322c0 OK:
+    'Linux version 6.6.30 (root@7bd6'
+\end{lstlisting}
+
+Without the trap the stale call executes the superseded code, and
+without KASLR the \texttt{System.map} address of
+\texttt{linux\_banner} is correct. On the protected boot above, the
+same read failed:
+\texttt{layout-attacker: read at ffffffff814322c0 FAILED (-14)}.
 
 \subsection{Clean Disarm}
 
@@ -567,10 +669,10 @@ On demo teardown, modules are \texttt{rmmod}'d in reverse order. Each
 unload prints its trap-disarm message:
 
 \begin{lstlisting}
-evasive-linux lp_05: HONEY-TRAP at 0xffffffffa0019027 disarmed
-evasive-linux lp_04: HONEY-TRAP at 0xffffffffa0010027 disarmed
-evasive-linux lp_03: HONEY-TRAP at 0xffffffffa0007027 disarmed
-evasive-linux lp_02: HONEY-TRAP at 0xffffffffa0000027 disarmed
+evasive-linux lp_05: HONEY-TRAP at ffffffffc015a047 disarmed
+evasive-linux lp_04: HONEY-TRAP at ffffffffc0151047 disarmed
+evasive-linux lp_03: HONEY-TRAP at ffffffffc0148047 disarmed
+evasive-linux lp_02: HONEY-TRAP at ffffffffc0141047 disarmed
 \end{lstlisting}
 
 \subsection{KASLR-on-KASLR}
@@ -652,7 +754,11 @@ itself randomized per boot (generation~1 at
 \texttt{0xffffffffc00f9000}, \texttt{0xffffffffc0323000}, and
 \texttt{0xffffffffc0232000} in the three boots), and the attacker
 dispatch to generation~1 fired generation~2's trap in every boot,
-reproducing \S5.2 at 30-generation scale.
+reproducing \S\ref{sec:trapfires} at 30-generation scale. These measurements were taken
+with the v1.0 log-only handler; the blocking handler changes only the
+body of \texttt{pre\_handler}, not the arm/disarm path
+(\texttt{register\_kprobe}/\texttt{unregister\_kprobe}) or the
+livepatch transition timed here.
 
 \subsection{Coverage Upper Bound}
 
@@ -691,6 +797,16 @@ for function-level rerand. Whether production convergence stays
 inside that bound is the central open measurement; the mechanism
 itself imposes no seconds-scale floor. Block-granular re-randomization within livepatch (in the
 spirit of Remix \cite{remix}) is a natural next step.
+
+\subsection{Entry-Only Trap}
+
+Each trap is a single kprobe on a superseded function's entry. It
+catches and blocks \emph{calls} to the function's start. It does not
+catch a jump into the middle of a stale body, such as a ROP/JOP gadget
+harvested from it; such a transfer runs the old instructions unhindered.
+Closing this gap means poisoning whole dead bodies (the INT3-carpet
+variant of \S\ref{sec:design}) or unmapping them once no task can be
+inside them.
 
 \subsection{Coverage Gap}
 
@@ -833,7 +949,8 @@ the deception surface. Detection-only approaches (ROPscan, kBouncer
 unaware of prior published work that proposes the specific
 construction: \emph{after a function is redirected by livepatch,
 register a kprobe at the now-unreachable previous-generation entry as
-an intrusion tripwire}.
+a tripwire that refuses the call and records the caller}. In Crane et
+al.'s terms, the construction both cancels the attack and logs it.
 
 \subsection{Build-Time Diversification}
 
@@ -869,8 +986,9 @@ KASLR world, a leaked function pointer is a useful pointer: it
 identifies a callable entry. After livepatch supersession, a leaked
 function pointer is an \emph{antagonistic signal}: its only legitimate
 use vanished the moment the new generation took over. Any future
-control flow toward that address is, by construction, malicious. The
-defender's instrumentation cost is fixed (one kprobe per superseded
+call to that address is, by construction, malicious, and the trap
+refuses it before the stale body runs. The defender's instrumentation
+cost is fixed (one kprobe per superseded
 generation); the attacker's loss of optionality compounds with the
 number of past generations.
 
@@ -896,8 +1014,8 @@ atomic-replace for cumulative patches. It was engineered for CVE
 hot-fixing, but it is also a moving-target transport. The dead code
 left behind by atomic-replace is not waste; it is a perfectly-shaped
 honey surface, and a kprobe at its entry converts a stale function
-pointer in an attacker's working memory from a useful gadget into a
-self-incriminating signal. Both observations appear to be unexplored
+pointer in an attacker's working memory from a callable entry point
+into a refused, self-incriminating call. Both observations appear to be unexplored
 in the literature, and both fit naturally with mainline Linux.
 
 We have demonstrated the construction end-to-end. The prototype is
