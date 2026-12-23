@@ -1004,6 +1004,27 @@ tools like ROPgadget; (d) extend coverage by integrating Remix-style
 \cite{remix} basic-block shuffling within each generation. Each is
 an independent research project.
 
+\paragraph{The same idea at other layers.} evasive-linux is one member
+of a family of implementations of the Encrypted Execution
+thesis~\cite{encrypted_execution}, each at a different layer. The
+reference implementation of the family is at the language level:
+Encrypted Execution PHP~\cite{ee_php} renames the lexical vocabulary
+of the Zend engine per container and transforms trusted application
+code to match, so injected vanilla PHP fails to parse. PHP was chosen
+because Zend is close to a textbook lex/yacc interpreter (an re2c
+scanner feeding a bison grammar), which makes every layer of the
+technique directly demonstrable in one system: lexical dialects,
+grammar and syntax changes, entry-point honey traps (the analogue of
+the trap described here), per-instance dialects, and transformation of
+trusted code. encrypted-linux~\cite{encrypted_linux} carries the same
+ideas down to the ABI and toolchain; this paper adds motion in time.
+As future work we intend to apply the construction to JavaScript in a
+fork of the Chrome browser, giving every website or JavaScript
+container its own scrambled dialect. The natural deployments are
+those in which the operator controls all the code: digital-sovereignty
+and embassy systems, and closed-loop systems such as point-of-sale
+terminals, banks, airline reservation systems and ATMs.
+
 \section{Conclusion}
 \label{sec:conclusion}
 

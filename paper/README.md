@@ -35,6 +35,13 @@ DOI and Zenodo record are unchanged: the published PDF still describes
 v1.0. Publishing this text requires a new Zenodo version (v1.1) under
 the same concept DOI.
 
+A later revision (also not yet on Zenodo) adds one Discussion paragraph,
+"The same idea at other layers", placing evasive-linux in the family of
+Encrypted Execution implementations: the PHP reference implementation
+(language level, cited as `ee_php`), encrypted-linux (ABI/toolchain),
+and future work on per-site JavaScript scrambling in a Chrome fork. The
+compiled PDF stays at 15 pages.
+
 Building note: on recent macOS, TeX Live's universal `biber` can fail
 with "extracting arm64 binary with lipo failed" (Apple's `lipo` no
 longer accepts `-extract_family`). Workaround:

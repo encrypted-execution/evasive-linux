@@ -44,6 +44,34 @@ emulation). Once the Docker image is cached, subsequent runs are faster.
 
 ---
 
+## Part of a family
+
+evasive-linux is the kernel-runtime layer of a family of Encrypted
+Execution implementations that apply one idea at different layers:
+change the form that code must take, per deployment, so code written
+for the canonical form does not run.
+
+- [encrypted-execution/php](https://github.com/encrypted-execution/php#why-php-a-reference-implementation)
+  is the reference implementation at the language level. PHP was chosen
+  because the Zend engine is a near-textbook lex/yacc interpreter (re2c
+  scanner, bison grammar), which makes every layer of the technique easy
+  to show: lexical dialects, grammar/syntax changes, entry-point honey
+  traps, per-container dialects and transformation of trusted code.
+- [encrypted-linux](https://github.com/encrypted-execution/encrypted-linux)
+  applies it at the ISA/ABI layer, at build time: seed-derived syscall
+  numbers, calling convention and ELF OSABI.
+- This repository applies it to kernel code layout, at runtime:
+  continuous re-randomisation via livepatch, with honey traps on
+  superseded code.
+
+Future work takes it to JavaScript: a Chrome fork in which every
+website or JavaScript container runs its own scrambled dialect, aimed
+at digital-sovereignty and embassy deployments and at closed-loop
+systems such as point-of-sale terminals, banks, airline reservation
+systems and ATMs.
+
+---
+
 ## What this repository does
 
 | Demo | What it proves | One-liner | ~Time |
