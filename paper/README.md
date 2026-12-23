@@ -21,8 +21,10 @@ Versions:
   Log-only kprobe handler (the stale call proceeded, and `regs->ip` was
   reported as the "caller").
 
-v1.0 was submitted as-is to THCon 2027 (Regular paper); notification
+Submitted as-is to THCon 2027 (Regular paper); notification
 February 12, 2027, conference April 29–30, 2027, Toulouse.
+The submitted text is Zenodo v1.1; the source in this repository has
+moved on since the submission (see the revision below).
 
 Note: the author name in this source was corrected post-publication
 from "Archis Gore" to "Archishmat Gore" for consistency with the
