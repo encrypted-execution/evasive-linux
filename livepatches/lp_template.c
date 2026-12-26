@@ -1,75 +1,123 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * lp_template.c — template for evasive-linux's continuous-rerandomization
- * + honey-trap livepatch modules. The build system materializes
- * lp_01.c, lp_02.c, ... lp_05.c by substituting @NN@ and @MSG@.
+ * lp_template.c — finite five-generation livepatch + honey-trap demo.
+ * The build materializes lp_01.c ... lp_05.c from @NN@ and @MSG@.
  *
- * Each module:
- *   1. Replaces cmdline_proc_show with its own copy (so /proc/cmdline
- *      reflects which patch is currently active).
- *   2. Atomic-replaces any previously-loaded evasive-linux patch
- *      (.replace = true).
- *   3. Optionally, if module-parameter `poison_addr` is non-zero,
- *      registers a kprobe-based honey-trap at that address — typically
- *      the previous patch's now-superseded replacement function.
- *      Any call to the superseded address fires the trap, logs the
- *      caller via pr_warn, and is blocked (returns -EACCES without
- *      executing the superseded body).
- *
- * License: GPL-2.0
+ * A previous-generation kprobe is registered and DISABLED before the new
+ * livepatch is committed. The upstream post_patch callback signals actual
+ * consistency-model convergence; only then is the probe enabled. Hits never
+ * call printk. They update a persistent counter and a bounded caller ring,
+ * exposed as read-only module parameters for safe, deferred reporting.
  */
+#include <linux/atomic.h>
+#include <linux/completion.h>
+#include <linux/jiffies.h>
+#include <linux/kernel.h>
+#include <linux/kprobes.h>
+#include <linux/livepatch.h>
 #include <linux/module.h>
 #include <linux/printk.h>
 #include <linux/seq_file.h>
-#include <linux/livepatch.h>
-#include <linux/kprobes.h>
+#include <linux/slab.h>
+#include <linux/spinlock.h>
+
+#include "evasive_lifecycle.h"
+
+#define EVASIVE_HIT_RING_SIZE 32
+
+struct evasive_hit {
+	unsigned long long sequence;
+	unsigned long caller;
+	unsigned int cpu;
+};
 
 static unsigned long poison_addr;
 module_param(poison_addr, ulong, 0444);
 MODULE_PARM_DESC(poison_addr,
-		 "Kernel virtual address of the previous patch's "
-		 "replacement function. If non-zero, a kprobe-based "
-		 "honey-trap is armed at this address.");
+		 "Previous generation's replacement-function entry; zero on lp_01");
 
-/*
- * Where a trapped call is diverted to. Same signature as
- * cmdline_proc_show; refuses with -EACCES so the stale body never runs.
- * notrace: must not itself be an ftrace/kprobe site.
- */
+static unsigned int transition_timeout_ms = 60000;
+module_param(transition_timeout_ms, uint, 0444);
+MODULE_PARM_DESC(transition_timeout_ms,
+		 "Upstream post_patch completion timeout in milliseconds");
+
+static bool inject_arm_error;
+module_param(inject_arm_error, bool, 0444);
+MODULE_PARM_DESC(inject_arm_error,
+		 "Development only: force a terminal post-convergence arm failure");
+
+static DECLARE_COMPLETION(evasive_transition_done);
+static atomic64_t evasive_hits = ATOMIC64_INIT(0);
+static atomic64_t evasive_unexpected_post_hits = ATOMIC64_INIT(0);
+static DEFINE_RAW_SPINLOCK(evasive_hit_lock);
+static struct evasive_hit evasive_hit_ring[EVASIVE_HIT_RING_SIZE];
+static unsigned long long evasive_hit_sequence;
+static enum evasive_lifecycle_state evasive_state = EVASIVE_STATE_NEW;
+static bool evasive_probe_registered;
+static bool evasive_probe_armed;
+static bool evasive_transition_complete;
+static bool evasive_transition_timed_out;
+static int evasive_error;
+
 static noinline notrace int evasive_trap_reject(struct seq_file *m, void *v)
 {
 	return -EACCES;
 }
 
-/*
- * Honey-trap handler. The probe sits at the superseded function's
- * entry, so the top of the stack is the return address into whoever
- * made the stale call — that is the caller we log (regs->ip would only
- * name the trapped function itself). Then the call is BLOCKED: we
- * redirect execution to evasive_trap_reject, which returns -EACCES to
- * the caller, and return 1 to tell kprobes we changed regs->ip (no
- * single-step of the original instruction). The superseded code never
- * executes.
- */
+/* No printk, symbol lookup, allocation, or sleeping in the probe handler. */
 static int evasive_trap_pre_handler(struct kprobe *p, struct pt_regs *regs)
 {
-	unsigned long ret_addr = *(unsigned long *)kernel_stack_pointer(regs);
+	unsigned long long sequence;
+	unsigned long caller = *(unsigned long *)kernel_stack_pointer(regs);
+	struct evasive_hit *hit;
 
-	pr_warn("evasive-linux HONEY-TRAP: superseded patch @NN@ hit at %px "
-		"(caller=%pS) -- call BLOCKED, returning -EACCES\n",
-		p->addr, (void *)ret_addr);
+	atomic64_inc(&evasive_hits);
+	raw_spin_lock(&evasive_hit_lock);
+	sequence = ++evasive_hit_sequence;
+	hit = &evasive_hit_ring[sequence % EVASIVE_HIT_RING_SIZE];
+	hit->sequence = sequence;
+	hit->caller = caller;
+	hit->cpu = raw_smp_processor_id();
+	raw_spin_unlock(&evasive_hit_lock);
+
 	regs->ip = (unsigned long)evasive_trap_reject;
 	return 1;
 }
 
+/*
+ * A non-NULL, non-empty post_handler is intentional. Linux 6.6.30's
+ * optimize_kprobe() refuses every probe with a post_handler. This prevents
+ * opt_pre_handler() from discarding pre_handler's IP rewrite/return value.
+ * It executes only if the normal pre-handler path unexpectedly returns zero.
+ */
+static void evasive_trap_post_handler(struct kprobe *p, struct pt_regs *regs,
+				      unsigned long flags)
+{
+	atomic64_inc(&evasive_unexpected_post_hits);
+}
+
 static struct kprobe evasive_trap_kp = {
 	.pre_handler = evasive_trap_pre_handler,
+	.post_handler = evasive_trap_post_handler,
+	/* 6.6.30 register_kprobe() preserves this flag and never arms it. */
+	.flags = KPROBE_FLAG_DISABLED,
 };
 
 static int evasive_lp_@NN@_cmdline_show(struct seq_file *m, void *v)
 {
+	/* A committed but unhealthy generation must not look operational. */
+	if (unlikely(READ_ONCE(evasive_state) == EVASIVE_ERROR_ARM ||
+		     READ_ONCE(evasive_state) == EVASIVE_ERROR_TRANSITION_TIMEOUT))
+		return -EACCES;
+
 	seq_printf(m, "evasive-linux lp_@NN@ — @MSG@\n");
 	return 0;
+}
+
+static void evasive_lp_@NN@_post_patch(struct klp_object *obj)
+{
+	WRITE_ONCE(evasive_transition_complete, true);
+	complete(&evasive_transition_done);
 }
 
 static struct klp_func funcs[] = {
@@ -80,7 +128,12 @@ static struct klp_func funcs[] = {
 };
 
 static struct klp_object objs[] = {
-	{ .funcs = funcs }, { }
+	{
+		.funcs = funcs,
+		.callbacks = {
+			.post_patch = evasive_lp_@NN@_post_patch,
+		},
+	}, { }
 };
 
 static struct klp_patch patch = {
@@ -89,45 +142,220 @@ static struct klp_patch patch = {
 	.replace = true,
 };
 
-static int __init lp_@NN@_init(void)
+static bool evasive_probe_optimized(void)
 {
-	int ret;
+	return evasive_probe_registered && kprobe_optimized(&evasive_trap_kp);
+}
 
-	pr_info("evasive-linux lp_@NN@: new_func at %px\n",
-		evasive_lp_@NN@_cmdline_show);
+static int evasive_health_param_get(char *buf, const struct kernel_param *kp)
+{
+	return scnprintf(buf, PAGE_SIZE,
+		"name=lp_@NN@ state=%s transition_complete=%u timed_out=%u "
+		"registered=%u armed=%u optimized=%d error=%d hits=%lld "
+		"unexpected_post_hits=%lld\n",
+		evasive_lifecycle_state_name(evasive_state),
+		READ_ONCE(evasive_transition_complete),
+		READ_ONCE(evasive_transition_timed_out),
+		evasive_probe_registered, evasive_probe_armed,
+		evasive_probe_optimized(), READ_ONCE(evasive_error),
+		(long long)atomic64_read(&evasive_hits),
+		(long long)atomic64_read(&evasive_unexpected_post_hits));
+}
 
-	ret = klp_enable_patch(&patch);
-	if (ret) {
-		pr_err("evasive-linux lp_@NN@: klp_enable_patch() = %d\n", ret);
-		return ret;
+static const struct kernel_param_ops evasive_health_param_ops = {
+	.get = evasive_health_param_get,
+};
+module_param_cb(health, &evasive_health_param_ops, NULL, 0444);
+MODULE_PARM_DESC(health, "Read-only lifecycle and development-health status");
+
+static int evasive_hit_count_param_get(char *buf, const struct kernel_param *kp)
+{
+	return scnprintf(buf, PAGE_SIZE, "%lld\n",
+			 (long long)atomic64_read(&evasive_hits));
+}
+
+static const struct kernel_param_ops evasive_hit_count_param_ops = {
+	.get = evasive_hit_count_param_get,
+};
+module_param_cb(hit_count, &evasive_hit_count_param_ops, NULL, 0444);
+MODULE_PARM_DESC(hit_count, "Monotonic number of blocked stale calls");
+
+static int evasive_last_hit_param_get(char *buf, const struct kernel_param *kp)
+{
+	struct evasive_hit hit = { };
+	unsigned long flags;
+
+	raw_spin_lock_irqsave(&evasive_hit_lock, flags);
+	if (evasive_hit_sequence)
+		hit = evasive_hit_ring[evasive_hit_sequence %
+				       EVASIVE_HIT_RING_SIZE];
+	raw_spin_unlock_irqrestore(&evasive_hit_lock, flags);
+
+	return scnprintf(buf, PAGE_SIZE,
+			 "sequence=%llu caller=0x%px cpu=%u\n",
+			 hit.sequence, (void *)hit.caller, hit.cpu);
+}
+
+static const struct kernel_param_ops evasive_last_hit_param_ops = {
+	.get = evasive_last_hit_param_get,
+};
+module_param_cb(last_hit, &evasive_last_hit_param_ops, NULL, 0444);
+MODULE_PARM_DESC(last_hit, "Latest bounded-ring hit, formatted outside the handler");
+
+static int evasive_probe_decision_selftest(void)
+{
+	int optimized = evasive_lifecycle_validate(true, true, true, true);
+	int unoptimized = evasive_lifecycle_validate(true, true, true, false);
+
+	if (optimized != EVASIVE_ERROR_OPTIMIZED ||
+	    unoptimized != EVASIVE_STATE_READY)
+		return -EINVAL;
+
+	pr_info("evasive-linux lp_@NN@: probe-health controls optimized=reject unoptimized=accept\n");
+	return 0;
+}
+
+static int evasive_set_failed(enum evasive_lifecycle_state state, int error)
+{
+	WRITE_ONCE(evasive_error, error);
+	evasive_state = state;
+	pr_err("evasive-linux lp_@NN@: HEALTH FAILED state=%s error=%d\n",
+	       evasive_lifecycle_state_name(state), error);
+	return error;
+}
+
+static int evasive_validate_armed_probe(void)
+{
+	int decision;
+
+	/* post_handler excludes this probe from optimization in 6.6.30. */
+	decision = evasive_lifecycle_validate(
+		READ_ONCE(evasive_transition_complete),
+		evasive_probe_registered, evasive_probe_armed,
+		kprobe_optimized(&evasive_trap_kp));
+	if (decision != EVASIVE_STATE_READY) {
+		evasive_set_failed(decision, -EUCLEAN);
+		return -EUCLEAN;
 	}
-
-	if (poison_addr) {
-		evasive_trap_kp.addr = (kprobe_opcode_t *)poison_addr;
-		ret = register_kprobe(&evasive_trap_kp);
-		if (ret == 0) {
-			pr_info("evasive-linux lp_@NN@: HONEY-TRAP armed at %px\n",
-				(void *)poison_addr);
-		} else {
-			pr_warn("evasive-linux lp_@NN@: register_kprobe(%px) = %d\n",
-				(void *)poison_addr, ret);
-			/* Trap registration failure isn't fatal — the patch
-			 * itself is already live; we just lose the tripwire on
-			 * the previous generation. The most common cause of
-			 * failure is CONFIG_KPROBES=n in the running kernel,
-			 * which makes register_kprobe a -EOPNOTSUPP stub. */
-			evasive_trap_kp.addr = NULL;
-		}
+	if (atomic64_read(&evasive_unexpected_post_hits)) {
+		evasive_set_failed(EVASIVE_ERROR_ARM, -EUCLEAN);
+		return -EUCLEAN;
 	}
 	return 0;
 }
 
+static int __init lp_@NN@_init(void)
+{
+	int ret;
+
+	evasive_state = EVASIVE_STATE_PREVALIDATING;
+	ret = evasive_probe_decision_selftest();
+	if (ret)
+		return ret;
+
+	pr_info("evasive-linux lp_@NN@: new_func at %px\n",
+		evasive_lp_@NN@_cmdline_show);
+
+	if (poison_addr) {
+		evasive_trap_kp.addr = (kprobe_opcode_t *)poison_addr;
+		ret = register_kprobe(&evasive_trap_kp);
+		if (ret) {
+			evasive_set_failed(EVASIVE_ERROR_REGISTRATION, ret);
+			/* No klp_enable_patch(): the previous patch is untouched. */
+			return ret;
+		}
+		evasive_probe_registered = true;
+		if (kprobe_optimized(&evasive_trap_kp)) {
+			ret = -EUCLEAN;
+			goto err_unregister;
+		}
+
+		/* Registered initially disabled: no armed-registration interval. */
+		if (!kprobe_disabled(&evasive_trap_kp) ||
+		    kprobe_optimized(&evasive_trap_kp)) {
+			ret = -EUCLEAN;
+			goto err_unregister;
+		}
+		pr_info("evasive-linux lp_@NN@: previous-generation probe prevalidated and DISABLED at %px\n",
+			(void *)poison_addr);
+	}
+
+	reinit_completion(&evasive_transition_done);
+	WRITE_ONCE(evasive_transition_complete, false);
+	evasive_state = EVASIVE_STATE_TRANSITIONING;
+	ret = klp_enable_patch(&patch);
+	if (ret) {
+		evasive_set_failed(EVASIVE_ERROR_ENABLE, ret);
+		goto err_unregister;
+	}
+
+	/*
+	 * klp_enable_patch() may return with a transition pending. post_patch
+	 * runs from klp_complete_transition() only after every task converged.
+	 * Waiting on its completion, not a delay, is the lifecycle boundary.
+	 * klp_mutex also rejects overlapping generations with -EBUSY.
+	 */
+	if (!wait_for_completion_timeout(&evasive_transition_done,
+			msecs_to_jiffies(transition_timeout_ms))) {
+		WRITE_ONCE(evasive_transition_timed_out, true);
+		evasive_set_failed(EVASIVE_ERROR_TRANSITION_TIMEOUT, -ETIMEDOUT);
+		/*
+		 * A timed-out livepatch cannot be unloaded safely. Remain resident,
+		 * wait for the real upstream callback, and leave a hard health
+		 * failure rather than arming early or reporting readiness.
+		 */
+		wait_for_completion(&evasive_transition_done);
+		return 0;
+	}
+
+	if (poison_addr) {
+		if (inject_arm_error) {
+			/* Same terminal-health path as a real enable_kprobe error. */
+			evasive_error = -EIO;
+			evasive_state = EVASIVE_ERROR_ARM;
+			pr_err("evasive-linux lp_@NN@: HEALTH FAILED state=arm-failed error=-5 (injected)\n");
+			return 0;
+		}
+		ret = enable_kprobe(&evasive_trap_kp);
+		if (ret) {
+			/*
+			 * The new livepatch is already committed. Never return an
+			 * init error here: that would unload live replacement text.
+			 * Keep the module/patch resident and expose terminal health;
+			 * the initramfs refuses to declare or continue a good demo.
+			 */
+			evasive_set_failed(EVASIVE_ERROR_ARM, ret);
+			return 0;
+		}
+		evasive_probe_armed = true;
+		if (evasive_validate_armed_probe())
+			return 0;
+		pr_info("evasive-linux lp_@NN@: HONEY-TRAP armed at %px; health ready\n",
+			(void *)poison_addr);
+	} else {
+		evasive_state = EVASIVE_STATE_READY;
+	}
+
+	evasive_state = EVASIVE_STATE_READY;
+	pr_info("evasive-linux lp_@NN@: transition complete; GENERATION_READY\n");
+	return 0;
+
+err_unregister:
+	evasive_set_failed(EVASIVE_ERROR_PREVALIDATION, ret);
+	unregister_kprobe(&evasive_trap_kp);
+	evasive_probe_registered = false;
+	return ret;
+}
+
 static void __exit lp_@NN@_exit(void)
 {
-	if (evasive_trap_kp.addr) {
+	if (evasive_probe_registered) {
 		unregister_kprobe(&evasive_trap_kp);
-		pr_info("evasive-linux lp_@NN@: HONEY-TRAP at %px disarmed\n",
-			(void *)evasive_trap_kp.addr);
+		evasive_probe_armed = false;
+		evasive_probe_registered = false;
+		pr_info("evasive-linux lp_@NN@: HONEY-TRAP at %px disarmed; hits=%lld\n",
+			(void *)poison_addr,
+			(long long)atomic64_read(&evasive_hits));
 	}
 }
 
