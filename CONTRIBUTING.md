@@ -6,14 +6,26 @@ welcome — from typo fixes to new defense demos.
 
 ## Quick reproducibility check
 
-Before you submit anything, make sure CI is green locally:
+Run the feasible host lane first:
+
+```
+make test
+make kernel-api-check
+bash scripts/ci-shellcheck.sh
+```
+
+For lifecycle, SMP, stale-call, placement, or unload changes, also run the
+relevant QEMU demos locally and include raw log failures. Host-only checks do
+not justify a runtime claim:
 
 ```
 make demo-03   # the most comprehensive demo; ~15 min cold
 ```
 
-If demo-03 ends with `evasive-linux HONEY-TRAP: superseded patch 02
-hit at ...` in the QEMU console, you're set.
+A healthy protected run includes `state=ready`, nonzero in-transition SMP
+observations, exact `hit_delta` values for all four attacker phases, and
+`[DEMO03] all in-guest assertions: PASS`. Run the unprotected and
+`evasive_fault` controls from `provenance/reproduction-manifest.md` as well.
 
 ## Filing issues
 
@@ -32,12 +44,15 @@ instead of opening a public issue.
 ## Code style
 
 C code follows the Linux kernel coding style: tabs of width 8, K&R
-braces, 80-column soft limit, `pr_info()` / `pr_warn()` for logging.
+braces, 80-column soft limit. Lifecycle-safe logging is allowed outside the
+kprobe handler; handlers use atomics/bounded state and deferred status reads
+instead of synchronous `printk` or symbolization.
 The `.editorconfig` at the repo root encodes this — your editor should
 respect it.
 
-Shell scripts use 4-space indentation, `set -euo pipefail` at the top,
-`bash` shebangs (not `sh`).
+Host Bash scripts use 4-space indentation and `set -euo pipefail`.
+Initramfs scripts stay POSIX/BusyBox-ash compatible; whether Bash or ash,
+every script must pass `bash -n` and the pinned ShellCheck lane.
 
 Markdown uses 2-space indentation, ATX-style headers (`#`, `##`, …),
 fenced code blocks with language identifiers.
@@ -67,11 +82,14 @@ The pattern established by demos 01/02/03 is:
 To experiment with more generations (the current demo loads five),
 edit two places:
 
-- `scripts/build-continuous-demo.sh` — the `for nn in 01 02 03 04 05`
-  list inside the docker driver (template materialization) and inside
-  the init script (load loop).
-- `livepatches/Makefile` — add `obj-m += lp_NN.o` for each new
-  generation.
+- `scripts/build-continuous-demo.sh` — template materialization, module
+  list, initramfs copies, and hash records.
+- `scripts/demo-03-init.sh` and `livepatches/Makefile` — generation list,
+  lifecycle/cleanup/load behavior, and module targets.
+- `scripts/assert-demo-03.sh` and the protected/control/fault boots — update
+  executable positive and negative controls together; an unexecuted test
+  placeholder is not acceptable. Do not extend the README's fixed 70-hit or
+  five-placement expectations without changing the actual workload.
 
 ## Adding a new research dossier
 

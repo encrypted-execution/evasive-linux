@@ -72,12 +72,34 @@ pdflatex main
 pdflatex main
 ```
 
+## Evidence and reproduction status
+
+The current `main.tex` **does contain a microbenchmark table and a coverage
+estimate**, so the former note below claiming zero microbenchmarks was stale.
+Those values are an **external, non-reproduced historical author
+measurement**, made with a v1.0-era 30-generation instrumented variant. This
+repository does not contain that variant's benchmark scripts or the raw 90
+cycle samples / symbol-count data, and CI does not regenerate either result.
+They are not CI proof and must not be cited as output of the current
+five-generation pipeline. `main.tex` now labels them accordingly next to the
+measurements.
+
+The executable evidence for this checkout is instead the pinned-source QEMU
+workflow (`.github/workflows/ci.yml`), assertions in `scripts/assert-demo-01.sh`
+and `scripts/assert-demo-03.sh`, and per-commit raw logs and
+`artifact-manifest.txt` / `SHA256SUMS` artifact bundles. See
+[`../provenance/reproduction-manifest.md`](../provenance/reproduction-manifest.md).
+The current CI validates behavior and lifecycle controls; it does not produce
+microbenchmark latency or function-coverage results. The preserved
+five-generation address excerpts in the paper are identified by their
+historical GitHub Actions run, not relabeled as output from this revision.
+
 ## Notes for future revisions
 
-- The paper has zero microbenchmarks. A v2 could add
-  `klp_enable_patch → klp_complete_transition` latency, per-cycle
-  `register_kprobe` / `unregister_kprobe` overhead, and coverage
-  analysis of which fraction of vmlinux is re-randomizable.
+- Reproducing the external timing/coverage results requires publishing the
+  exact measurement commit, benchmark scripts, environment, and raw data.
+  A future revision should either add those artifacts or move the historical
+  numbers to a clearly separated related-measurement appendix.
 - The kprobe-based honey-trap is the practical baseline; INT3-carpet
   and synthetic-gadget-bait variants are future work. If either
   lands in the repo, it belongs in the Design section.
