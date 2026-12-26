@@ -60,6 +60,22 @@ BASE_IMAGE=$(awk '/^FROM /{print $NF}' docker/Dockerfile.kbuild)
 } > build/artifact-manifest.txt
 cp provenance/upstream-sources.sha256 build/upstream-sources.sha256
 
+# Demo 03 produces this file during its build; demos 01/02 only have
+# System.map. Derive the static banner address reproducibly for all three, and
+# if a builder did supply one, require that it agrees with the source map.
+EXPECTED_BANNER=$(awk '$3 == "linux_banner" { print $1; found=1; exit }
+    END { if (!found) exit 1 }' build/System.map)
+test -n "${EXPECTED_BANNER}" || { echo "linux_banner missing from build/System.map" >&2; exit 1; }
+if [ -f build/linux_banner.static ]; then
+    [ "$(cat build/linux_banner.static)" = "${EXPECTED_BANNER}" ] || {
+        echo "build/linux_banner.static disagrees with build/System.map" >&2
+        exit 1
+    }
+else
+    printf '%s\n' "${EXPECTED_BANNER}" > build/linux_banner.static
+fi
+test -s build/linux_banner.static
+
 shopt -s nullglob
 ARTIFACTS=(
     build/bzImage build/busybox build/System.map build/linux_banner.static

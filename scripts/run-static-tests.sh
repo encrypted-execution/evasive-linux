@@ -47,4 +47,5 @@ if bash scripts/assert-demo-03.sh fault "${TEST_TMP}/fault-bad.log" >/dev/null 2
     exit 1
 fi
 echo "registration/arm corrupted-evidence negative control: PASS"
+bash tests/artifact-manifest-policy-test.sh
 echo "Static/unit validation: PASS (no SMP or runtime-fault coverage claimed)"
