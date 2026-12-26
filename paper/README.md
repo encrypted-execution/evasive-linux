@@ -5,10 +5,11 @@ LaTeX source for the evasive-linux preprint:
 Re-Randomization with Post-Supersession Honey-Trap Tripwires*,
 Archishmat Gore (Encrypted Execution).
 
-## Status
+## Archival status (separate from this live draft)
 
-Published on Zenodo (CC BY 4.0). Cite the concept DOI, which always
-resolves to the latest version:
+Earlier versions were published on Zenodo (CC BY 4.0). For those archival
+versions, cite the concept DOI, which always resolves to the latest published
+version:
 DOI [10.5281/zenodo.25402888](https://doi.org/10.5281/zenodo.25402888).
 
 Versions:
@@ -30,15 +31,25 @@ Note: the author name in this source was corrected post-publication
 from "Archis Gore" to "Archishmat Gore" for consistency with the
 Zenodo record. The v1.0 PDF on Zenodo is unchanged.
 
-### Revision after v1.1 (not yet on Zenodo; will be v1.2)
+### Live draft after archival v1.1 (not a new publication)
 
-This source adds one Discussion paragraph, "The same idea at other
-layers", placing evasive-linux in the family of Encrypted Execution
-implementations: the PHP reference implementation (language level,
-cited as `ee_php`), encrypted-linux (ABI/toolchain), and future work on
-per-site JavaScript scrambling in a Chrome fork. The compiled PDF stays
-at 15 pages. Publishing it requires a new Zenodo version (v1.2) under
-the same concept DOI.
+The working source now updates the implementation and evaluation to the
+lifecycle-aware five-generation demo: initially-disabled predecessor probe
+prevalidation before patch commit, upstream `post_patch` convergence before
+arming, terminal resident health on post-commit failures, non-optimized
+blocking probes, atomic deferred telemetry, four-vCPU legitimate callers,
+joinable bounded attacker workloads, real registration-failure controls,
+and exact protected/unprotected results from implementation PR #11's local
+QEMU runs. It also distinguishes those finite deterministic placements from
+a continuous PRNG-driven engine and separates current behavioral evidence
+from historical external timing/coverage tables.
+
+The source previously added the Discussion paragraph "The same idea at other
+layers", covering the PHP reference implementation, encrypted-linux, and
+future JavaScript work. **No new Zenodo version, archival DOI, THCon
+submission, or other publication is created by this live draft.** Publishing
+it would require a separate, explicit versioned release under the existing
+concept DOI.
 
 Building note: on recent macOS, TeX Live's universal `biber` can fail
 with "extracting arm64 binary with lipo failed" (Apple's `lipo` no
@@ -48,9 +59,20 @@ and run `./biber-arm64 main` in place of `biber main`.
 
 ## Files
 
-- `main.tex` — the paper.
-- `refs.bib` — BibTeX bibliography.
+- `main.tex` — the live paper draft.
+- `refs.bib` — BibTeX bibliography, including exact implementation and
+  reproduction-provenance references.
 - `Makefile` — convenience targets (`make`, `make clean`).
+- `.gitignore` — deliberately excludes `main.pdf`, `main.aux`, `main.bbl`,
+  `main.bcf`, `main.blg`, `main.log`, `main.out`, `main.run.xml`, and
+  `main.toc` from version control.
+
+Local checkouts may contain generated `main.pdf` and auxiliary/log/
+bibliography outputs even though those files are not tracked. They are build
+products, not archival publications or independent evidence. Regenerate them
+with the Makefile when needed, and inspect or hash-check the results without
+silently deleting existing local outputs or adding them to a docs commit
+contrary to the repository's tracked pattern.
 
 ## Compile
 
@@ -74,25 +96,36 @@ pdflatex main
 
 ## Evidence and reproduction status
 
-The current `main.tex` **does contain a microbenchmark table and a coverage
-estimate**, so the former note below claiming zero microbenchmarks was stale.
-Those values are an **external, non-reproduced historical author
-measurement**, made with a v1.0-era 30-generation instrumented variant. This
-repository does not contain that variant's benchmark scripts or the raw 90
-cycle samples / symbol-count data, and CI does not regenerate either result.
-They are not CI proof and must not be cited as output of the current
-five-generation pipeline. `main.tex` now labels them accordingly next to the
-measurements.
+The current `main.tex` **does contain a 90-cycle timing table and a coverage
+estimate**; any earlier zero-microbenchmark description would therefore be
+wrong. Both are explicitly labeled **external, unreproduced historical author
+measurements** from a v1.0-era 30-generation instrumented variant. This
+repository does not contain that variant, its benchmark/coverage scripts, the
+raw 90 cycle samples, or the symbol-count data, and CI does not regenerate
+either table. They are not current CI truths or outputs of the present
+five-generation lifecycle implementation.
 
-The executable evidence for this checkout is instead the pinned-source QEMU
-workflow (`.github/workflows/ci.yml`), assertions in `scripts/assert-demo-01.sh`
-and `scripts/assert-demo-03.sh`, and per-commit raw logs and
-`artifact-manifest.txt` / `SHA256SUMS` artifact bundles. See
-[`../provenance/reproduction-manifest.md`](../provenance/reproduction-manifest.md).
-The current CI validates behavior and lifecycle controls; it does not produce
-microbenchmark latency or function-coverage results. The preserved
-five-generation address excerpts in the paper are identified by their
-historical GitHub Actions run, not relabeled as output from this revision.
+Exact current behavioral excerpts instead come from implementation PR #11's
+local QEMU runs: five distinct deterministic placements; valid four-vCPU
+legitimate traffic with positive in-transition observations; protected phase
+counts `1 + 1 + 4 + 64 = 70` with every call rejected and final
+`hits=70 sequence=70`; a 64/64 successful unprotected stale-body control
+with zero hits; and the corresponding static-address `linux_banner` failure/
+success controls. The paper also identifies the real pre-commit registration
+failure, separately injected post-convergence arm failure, and demo 01's
+exact baseline/final equality and completed unload as such. These are
+behavioral development-run results, not new microbenchmarks.
+
+The pinned-source workflow and assertions in `scripts/assert-demo-01.sh` and
+`scripts/assert-demo-03.sh` define independent reproduction. Successful runs
+retain raw logs and `artifact-manifest.txt` / `SHA256SUMS` bundles with source
+and standalone/initramfs hashes; see
+[`../provenance/reproduction-manifest.md`](../provenance/reproduction-manifest.md)
+for source signatures, the base-image digest, action pins, commands, and
+limits. Consult individual run/job results: the existence of the workflow or
+a quoted local result does not imply every CI job at every revision passed.
+Current QEMU evidence does not include KASAN/KCSAN runtime boots, continuous
+operation, mid-body gadget coverage, timing, or function-coverage validation.
 
 ## Notes for future revisions
 
@@ -103,5 +136,6 @@ historical GitHub Actions run, not relabeled as output from this revision.
 - The kprobe-based honey-trap is the practical baseline; INT3-carpet
   and synthetic-gadget-bait variants are future work. If either
   lands in the repo, it belongs in the Design section.
-- Fixes to the published version go out as a new Zenodo version
-  (v1.1) under the same concept DOI, not by silently editing v1.0.
+- Publishing any later correction requires a separate new Zenodo version
+  under the same concept DOI. Do not silently alter v1.0/v1.1, reuse their
+  versioned DOIs, or describe commits in this live draft as a publication.

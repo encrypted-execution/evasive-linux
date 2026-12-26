@@ -203,6 +203,22 @@
   howpublished = {\url{https://github.com/encrypted-execution/evasive-linux}}
 }
 
+@misc{evasive_linux_lifecycle,
+  author       = {Gore, Archishmat},
+  title        = {{evasive-linux} implementation {PR} \#11: Harden livepatch lifecycle and prove negative controls},
+  year         = {2026},
+  howpublished = {\url{https://github.com/encrypted-execution/evasive-linux/pull/11}},
+  note         = {Reviewed at head commit \texttt{\seqsplit{e49ad4353c2be9f61cf87daabe6263ca8ec39aeb}}; quoted lifecycle summaries are local QEMU development-run evidence, not timing benchmarks}
+}
+
+@misc{evasive_linux_reproduction,
+  author       = {Gore, Archishmat},
+  title        = {{evasive-linux}: reproduction and artifact manifest},
+  year         = {2026},
+  howpublished = {\url{https://github.com/encrypted-execution/evasive-linux/blob/e49ad4353c2be9f61cf87daabe6263ca8ec39aeb/provenance/reproduction-manifest.md}},
+  note         = {Source hashes, detached-signature identities, base-image digest, action pins, artifact commands, and runtime-evidence limits; accessed 2026-12-26}
+}
+
 @misc{livepatch_docs,
   title        = {Linux Kernel Livepatch documentation},
   howpublished = {\url{https://docs.kernel.org/livepatch/livepatch.html}},
@@ -213,7 +229,7 @@
   author       = {Poimboeuf, Josh},
   title        = {livepatch: change to a per-task consistency model},
   year         = {2017},
-  howpublished = {Linux kernel commit \texttt{d83a7cb375eec21f04c83542395d08b2f6641da2}}
+  howpublished = {Linux kernel commit \texttt{\seqsplit{d83a7cb375eec21f04c83542395d08b2f6641da2}}}
 }
 
 @misc{fgkaslr,

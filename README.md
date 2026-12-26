@@ -254,32 +254,32 @@ this revision.
 
 ```
 [ENV] Kernel layout entropy:
-      kernel _text this boot: ffffffffb4e00000
+      kernel _text this boot: ffffffffafa00000
       KASLR: ACTIVE (kernel base randomized at boot)
 
 [Gen 01] insmod lp_01.ko (no honey-trap on first generation) ...
-         placement: ffffffffc03a0043
+         placement: ffffffffc0141043
 
-[Gen 02] insmod lp_02.ko poison_addr=0xffffffffc03a0043 ...
-         placement: ffffffffc03a7043
-         trap:      HONEY-TRAP armed at ffffffffc03a0043
+[Gen 02] insmod lp_02.ko poison_addr=0xffffffffc0141043 ...
+         placement: ffffffffc0148043
+         trap:      HONEY-TRAP armed at ffffffffc0141043
 
-[Gen 03] insmod lp_03.ko poison_addr=0xffffffffc03a7043 ...
-         placement: ffffffffc03b0043
-         trap:      HONEY-TRAP armed at ffffffffc03a7043
+[Gen 03] insmod lp_03.ko poison_addr=0xffffffffc0148043 ...
+         placement: ffffffffc0151043
+         trap:      HONEY-TRAP armed at ffffffffc0148043
 
-[Gen 04] insmod lp_04.ko poison_addr=0xffffffffc03b0043 ...
-         placement: ffffffffc03b9043
-         trap:      HONEY-TRAP armed at ffffffffc03b0043
+[Gen 04] insmod lp_04.ko poison_addr=0xffffffffc0151043 ...
+         placement: ffffffffc015a043
+         trap:      HONEY-TRAP armed at ffffffffc0151043
 
-[Gen 05] insmod lp_05.ko poison_addr=0xffffffffc03b9043 ...
-         placement: ffffffffc03c0043
-         trap:      HONEY-TRAP armed at ffffffffc03b9043
+[Gen 05] insmod lp_05.ko poison_addr=0xffffffffc015a043 ...
+         placement: ffffffffc0161043
+         trap:      HONEY-TRAP armed at ffffffffc015a043
 
-Loading attacker.ko addr=0xffffffffc03a0043
-attacker: dispatching call to ffffffffc03a0043 ...
-evasive-linux HONEY-TRAP: superseded patch 02 hit at ffffffffc03a0047 (caller=attacker_thread+0x26/0x3f [attacker]) -- call BLOCKED, returning -EACCES
-attacker: call to ffffffffc03a0043 returned -13, stale code output: ''
+Loading attacker.ko addr=0xffffffffc0141043
+attacker: dispatching call to ffffffffc0141043 ...
+evasive-linux HONEY-TRAP: superseded patch 02 hit at ffffffffc0141047 (caller=attacker_thread+0x58/0xe6 [attacker]) -- call BLOCKED, returning -EACCES
+attacker: call to ffffffffc0141043 returned -13, stale code output: ''
 
 layout-attacker: read at ffffffff814322c0 FAILED (-14) -- hardcoded address is wrong
 
@@ -347,6 +347,11 @@ function's *entry*. It catches and blocks calls to a function's start.
 It does **not** catch a jump into the middle of a stale body (a
 ROP-style gadget); such a jump runs the old instructions unhindered.
 Carpeting whole dead bodies with `INT3` is open question 4 below.
+Only `cmdline_proc_show` moves in this finite demo. No KASAN- or KCSAN-enabled
+runtime boot has been performed; sanitizer coverage and long-running
+continuous operation are not claimed. The paper's historical timing and
+coverage tables are external, unreproduced measurements, not current CI
+results; see [`paper/README.md`](paper/README.md#evidence-and-reproduction-status).
 
 ### Threat model
 

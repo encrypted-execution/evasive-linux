@@ -5,6 +5,9 @@
 \usepackage{lmodern}
 \usepackage[margin=1in]{geometry}
 \usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+\usepackage{seqsplit}
+\setlength{\emergencystretch}{2em}
 \usepackage{microtype}
 \usepackage{xcolor}
 \usepackage{listings}
@@ -39,38 +42,41 @@ with Post-Supersession Honey-Trap Tripwires}
 \maketitle
 
 \begin{abstract}
-We observe that Linux's \texttt{CONFIG\_LIVEPATCH} subsystem ---
-originally engineered as a reboot-free transport for CVE fixes --- can
-be re-purposed as a continuous moving-target-defense (MTD) mechanism
-that periodically replaces a kernel function with a semantically
-identical copy at a different kernel-virtual address. We further
-observe that under livepatch's atomic-replace mode, the
-now-superseded code remains mapped and executable in module memory,
-forming a natural surface for kprobe-based tripwires: any control
-transfer to a previous generation's now-stale function address is, by
-construction, illegitimate, and can be refused outright and logged with
-caller information.
-We demonstrate both ideas in a working open-source prototype,
-\emph{evasive-linux}, that streams five livepatch generations under a
-QEMU-booted Linux 6.6 kernel built with every modern randomization
-knob enabled (KASLR base and memory, \texttt{RANDSTRUCT\_FULL},
-\texttt{RANDOMIZE\_KSTACK\_OFFSET}, slab freelist randomization). A
-final attacker module deliberately dispatches a call to the first
-generation's superseded address; the honey-trap installed by the
-second generation fires, diverts the call so that it returns
-\texttt{-EACCES} without executing a single instruction of the
-superseded body, and logs the intrusion with the attacker identified as
-the caller. An unprotected control boot of the same artifacts shows the
-same call executing the stale code. To our knowledge this is the first publicly
-documented use of the Linux livepatch subsystem as a non-CVE
-moving-target transport, and the first construction that converts
-post-supersession dead code into a blocking tripwire. Adelie [ASPLOS 2022] is
-the closest prior work; it covers Linux modules only, uses bespoke
-remapping rather than livepatch, and does not include a deception
-component. We discuss the achievable cadence floor, the
-re-randomization-coverage question, and the engineering obstacles
-that have plausibly kept this construction unexplored to date.
-Source, dossiers, and reproducible CI at
+Linux's \texttt{CONFIG\_LIVEPATCH} subsystem, originally engineered as a
+reboot-free transport for CVE fixes, can be re-purposed as a
+moving-target-defense (MTD) transport that replaces a kernel function with
+a semantically identical copy at a different kernel-virtual address. Under
+atomic-replace mode, superseded code remains mapped and executable in module
+memory. A kprobe at a previous generation's entry can therefore act as a
+tripwire: within this construction's entry-call threat model, a transfer to
+that stale address is illegitimate and can be refused before the stale body
+runs.
+
+The open-source \emph{evasive-linux} prototype demonstrates these ideas in a
+\textbf{finite, manually driven sequence of five deterministic module
+placements}. It is not a continuous scheduler and does not generate a fresh
+PRNG-seeded layout per cycle. Each successor prevalidates an initially
+disabled predecessor-entry kprobe before committing its patch, waits for the
+upstream post-patch convergence callback with a bounded timeout, and only
+then arms the trap. Its unoptimized pre-handler returns \texttt{-EACCES} to a
+stale caller without executing the superseded body. Atomic hit accounting and
+a bounded raw-caller ring provide deferred read-only status; the probe path
+does not print or symbolize synchronously. Four CPU-affined legitimate readers
+operate across the transitions without rejection. In the implementation's
+local QEMU runs, four stale-call phases blocked all $1+1+4+64=70$ calls and
+recorded 70 hits; in the unprotected control, the 64-call phase executed the
+stale body 64 times and a static-address \texttt{linux\_banner} read succeeded.
+A separate registration-failure control leaves the predecessor untouched.
+
+We position this behavioral demonstration as a research baseline, not as a
+production defense or a new continuous-rerandomization result. Mid-body
+gadgets are outside the entry-only trap's scope, only one function is moved,
+and sanitizer-enabled runtime testing has not been performed. Historical
+90-cycle timing and function-coverage tables are retained as external,
+unreproduced measurements, not as output of the current implementation or CI.
+To our knowledge, the livepatch-as-MTD transport and blocking
+post-supersession tripwire remain unexplored in the published prior art we
+survey. Source, reproduction instructions, and provenance records are at
 \url{https://github.com/encrypted-execution/evasive-linux}.
 \end{abstract}
 
@@ -132,27 +138,29 @@ tripwire that both refuses and records such a call, in the spirit of Crane et al
 We contribute:
 
 \begin{itemize}[leftmargin=*]
-\item \textbf{The first working prototype} of continuous code
-re-randomization using Linux livepatch as the transport. Five
-generations of an out-of-tree livepatch module, generated from a
-template, atomic-replace one another in sequence; each lands its
-replacement at a different kernel-virtual address under unmodified
-upstream kernel infrastructure.
-\item \textbf{A novel honey-trap construction.} Each new generation
-registers a kprobe at the previous generation's now-superseded
-function entry, whose \texttt{pre\_handler} \emph{blocks} any call
-arriving there (the caller receives \texttt{-EACCES}; the superseded
-body never executes) and logs it with the real caller identified. We
-demonstrate the trap blocking a simulated stale-pointer attacker
-end-to-end, and show the same call succeeding on an unprotected control
-boot.
-\item \textbf{An end-to-end QEMU-reproducible demonstration} with
-CI-validated GitHub Actions workflow that builds the kernel, the
-livepatch modules, the busybox initramfs, boots the image, and on
-every push asserts that the protected system works (success test), that
-the stale-pointer call is blocked and a hardcoded-address read misses
-(negative test), and that both attacks succeed on an unprotected control
-boot (so the negative test is capable of failing).
+\item \textbf{A finite livepatch-MTD prototype.} Five out-of-tree
+livepatch modules generated from one template atomic-replace one another
+in a manually driven sequence. Each replacement lands at a distinct
+kernel-virtual address under unmodified upstream infrastructure. These
+are deterministic allocator placements, not fresh per-cycle PRNG output;
+no continuous scheduler is implemented.
+\item \textbf{A lifecycle-aware blocking honey-trap.} Each new generation
+registers the previous generation's entry probe initially disabled before
+calling \texttt{klp\_enable\_patch()}, waits for actual upstream
+post-patch convergence, and only then enables it. The unoptimized
+\texttt{pre\_handler} diverts stale calls to \texttt{-EACCES} and records
+hits without synchronous printing. Pre-commit failures preserve the
+predecessor; post-commit arm failures remain resident and terminally
+unhealthy rather than unloading live replacement text.
+\item \textbf{Executable positive and negative controls.} Four-vCPU QEMU
+runs exercise legitimate readers during transitions, bounded stale-call
+workloads, completion/join-safe attacker teardown, immediate, delayed and
+repeated unload phases, real registration rejection, and injected
+post-convergence arm failure. Protected runs reject all 70 stale calls;
+the unprotected 64-call control executes stale code 64 times, and its
+static-layout banner read succeeds. The workflow emits raw logs, artifact
+hashes, source pins, and reproduction manifests so each run can be judged
+independently of the paper's historical measurements.
 \item \textbf{An honest survey of the prior art} (\S\ref{sec:related})
 across the userspace continuous-rerand line, the much sparser kernel
 line, and the deception-defense subfield, identifying two specific
@@ -165,15 +173,15 @@ obstacles that remain (\S\ref{sec:limitations}): the entry-only
 granularity of the trap, the convergence-cadence
 floor inherent in livepatch's consistency model, the coverage gap
 created by inlining and tail-call optimization, the consistency
-requirements of \texttt{\_\_jump\_table} and \texttt{.altinstructions}
+requirements of \path{__jump_table} and \path{.altinstructions}
 across rerandomizations, and the information leak posed by
 \texttt{/proc/kallsyms} and friends. We position evasive-linux as
 \emph{additive} to encrypted-linux~\cite{encrypted_linux}, the
 sibling project that applies the Encrypted Execution
 thesis~\cite{encrypted_execution} at build time: encrypted-linux
-diversifies the ABI in space (one dialect per build),
-evasive-linux diversifies code placement in time (one layout per
-cycle).
+diversifies the ABI in space (one dialect per build), while evasive-linux
+demonstrates replacement across five placements and explores code-placement
+motion in time; continuous cadence remains future work.
 
 \section{Background: Linux Livepatch in Detail}
 \label{sec:background}
@@ -280,10 +288,11 @@ The construction does \emph{not} defend against:
 when the rerandomization cadence exceeds the attacker's leak-and-build
 time. Ahmed et al.\ \cite{ahmed_rerand} measured this empirically:
 function-level rerand must complete within roughly 1.5--3.5 seconds
-to stay ahead of practical JIT-ROP. Our measured cycle floor is far
-inside this bound on an idle kernel (\S\ref{sec:microbench});
-whether production convergence stays inside it is open
-(\S\ref{sec:limitations}).
+to stay ahead of practical JIT-ROP. The current finite demo has no
+continuous cadence to compare with that bound. The external historical
+90-cycle timing record (\S\ref{sec:microbench}) is unreproduced and
+cannot establish production convergence or current security against
+JIT-ROP (\S\ref{sec:limitations}).
 \item Control transfers into the \emph{middle} of a superseded body
 (e.g.\ a ROP/JOP gadget inside it). The trap sits at the function
 entry only; a jump past the entry runs the stale instructions
@@ -311,68 +320,87 @@ reachable through any ftrace-installed handler.
 
 The address of each $f_i$ is determined by the kernel's vmalloc-based
 module allocator. With \texttt{CONFIG\_RANDOMIZE\_MEMORY=y} the
-module region's base is randomized at boot; each subsequent
-\texttt{module\_alloc} call advances within the region. Consecutive
-$f_i$ thus land at distinct kernel-virtual addresses without
-additional engineering. We confirm this empirically
-(\S\ref{sec:eval}).
+module region's base is randomized at boot; subsequent
+\texttt{module\_alloc} calls advance within the region. In the prototype,
+five prebuilt modules are loaded manually and consecutive $f_i$ land at
+distinct kernel-virtual addresses. The resulting placements are distinct
+but deterministic for a given boot and allocation sequence: the prototype
+has no placement PRNG and does not claim a fresh random permutation per
+cycle. We distinguish those placements empirically in \S\ref{sec:eval}.
 
 \subsection{Honey-Trap on the Superseded Function}
 
-After loading $P_{i+1}$, immediately install a kprobe at the entry of
-$f_i$. When the probe is hit, the kprobe's \texttt{pre\_handler} does
-three things:
+The implemented lifecycle deliberately separates probe registration,
+livepatch convergence, and probe arming. For successor $P_{i+1}$:
 
 \begin{enumerate}[leftmargin=*]
-\item \textbf{Identifies the real caller.} The probe sits at function
-entry, so the top of the stack is the return address into whoever made
-the call; the handler logs it via \texttt{\%pS}, together with the
-probed address (\texttt{p->addr}). (\texttt{regs->ip} would only name
-the trapped function itself.)
-\item \textbf{Blocks the call.} It sets \texttt{regs->ip} to a
-\texttt{notrace} stub with the same signature that returns
-\texttt{-EACCES}, and returns non-zero so that kprobes does not
-single-step the original instruction. Execution resumes in the stub
-with the caller's return address still on the stack; the stub returns
-straight to the caller. No instruction of $f_i$'s body executes.
-\item \textbf{Leaves legitimate traffic alone.} Legitimate callers are
-routed by ftrace to the current generation and never reach $f_i$, so
-blocking costs them nothing.
+\item \textbf{Prevalidate while disabled, before patch commit.} Set the
+probe address to $f_i$ and call \texttt{register\_kprobe()} with
+\texttt{KPROBE\_FLAG\_DISABLED}. Linux 6.6.30 preserves that flag and skips
+initial arming, so there is no armed-registration interval while $f_i$ may
+still be current. Registration or disabled-state validation errors return
+before \texttt{klp\_enable\_patch()}, leaving $P_i$ as the live predecessor.
+\item \textbf{Wait for upstream convergence.} \texttt{klp\_enable\_patch()}
+starts the replacement transition. The object's \texttt{post\_patch}
+callback, invoked by the upstream completed-transition path, signals a
+completion. Module initialization waits on that completion with a
+60-second default bound, not on a fixed sleep, and enables the predecessor
+probe only after the callback. Overlapping livepatch transitions are
+rejected by the upstream global lock; the init script additionally requires
+\texttt{state=ready} before starting another generation.
+\item \textbf{Preserve failure honesty.} If convergence times out, the
+module remains resident, waits for the real callback, and exposes a terminal
+health error without arming early. If arming fails after convergence, the
+replacement is already committed: returning an initialization error could
+unload live replacement text. The implementation therefore remains resident
+with terminal \texttt{arm-failed} health, emits no readiness marker, and
+makes the unhealthy replacement return \texttt{-EACCES}. It does not claim
+an automatic rollback to the predecessor.
 \end{enumerate}
 
-\paragraph{Why block rather than log.} The version of this paper
-published as v1.0 described a log-only handler that returned zero and
-let the call proceed. In that design the superseded body still ran: the
-alarm went off \emph{after} the attacker's code had executed (in our
-demo, the attacker's kthread oopsed inside the stale body). The point
-of moving code is that a previously learned pointer should be
-worthless; if the stale body can still be executed, the pointer has
-only been flagged, not neutralized. Blocking makes it worthless and
-still records the attempt. We use kprobes rather than direct
-text-patching because:
+When the armed probe is hit, its \texttt{pre\_handler} performs three
+operations:
 
-\begin{itemize}[leftmargin=*]
-\item \texttt{register\_kprobe()} handles the W$\oplus$X enforcement
-internally via \texttt{text\_poke\_bp}. A module cannot ordinarily
-write to its own \texttt{.text} after load; kprobes is one of the
-few well-supported paths.
-\item The kprobe \texttt{pre\_handler} is a clean callback. It runs
-on every hit at the address. The handler can return zero (let the
-original instruction execute) or non-zero after redirecting
-\texttt{regs->ip}, which is how we divert the call to the
-\texttt{-EACCES} stub.
-\item Unregistration is also clean: \texttt{unregister\_kprobe()}
-restores the original instruction byte and removes the trap. We do
-this on $P_{i+1}$'s \texttt{module\_exit}.
-\end{itemize}
+\begin{enumerate}[leftmargin=*]
+\item \textbf{Records evidence without unsafe output.} The top of the stack
+at function entry contains the caller's return address. The handler
+increments an \texttt{atomic64\_t} hit counter and stores the sequence, raw
+return address, and CPU in a bounded 32-entry spinlock-protected ring. It
+performs no \texttt{printk}, \texttt{\%pS} symbolization, allocation, or
+sleeping. Read-only \texttt{health}, \texttt{hit\_count}, and
+\texttt{last\_hit} module parameters report lifecycle state and the newest
+ring record later, outside the probe handler.
+\item \textbf{Blocks the call.} It sets \texttt{regs->ip} to a
+\texttt{notrace} stub with the same signature that returns
+\texttt{-EACCES}, and returns non-zero so that kprobes does not single-step
+the original instruction. Execution resumes in the stub with the caller's
+return address still on the stack; no instruction of $f_i$'s body executes.
+\item \textbf{Leaves legitimate traffic alone.} Legitimate callers are
+routed by ftrace to the current generation and never reach $f_i$. Four
+CPU-affined readers exercise this property during the five transitions in
+the demo.
+\end{enumerate}
 
-A subtle point: the kprobe installed by $P_{i+1}$ at $f_i$'s entry is
-owned by $P_{i+1}$, not by $P_i$. When $P_{i+1}$ is later superseded
-by $P_{i+2}$, the kprobe at $f_i$ remains armed (because $P_{i+1}$ is
-still loaded, only disabled as a livepatch). The trap is alive for
-as long as the module that armed it is loaded. On final teardown,
-we unload modules in reverse order ($P_n$ first), and each module's
-exit unregisters its kprobe before it goes.
+A non-empty \texttt{post\_handler} is intentional: Linux 6.6.30 excludes
+such probes from optimized-kprobe fanout, whose optimized pre-handler path
+would discard the IP-rewrite result. Optimized status or an unexpected
+post-handler hit is a development-health failure; the optimized-reject and
+unoptimized-accept policy is also exercised as a load-time control. These
+checks preserve the unoptimized path required by the blocking rewrite.
+
+\paragraph{Why block rather than log.} The version of this paper published
+as v1.0 described a log-only historical handler that returned zero and let
+the stale call proceed. That was an alarm after the attacker's code had
+already run. The current handler instead neutralizes the stale entry and
+records the attempt for deferred reporting. Kprobes provide the supported
+text-bypass mechanism: registration handles W$\oplus$X text poking, and
+unregistration restores the probe site during the owning module's exit.
+
+The probe at $f_i$ is owned by $P_{i+1}$, not $P_i$. Superseding $P_{i+1}$
+as a livepatch does not unload its module, so that trap remains until
+explicit teardown. Final teardown disables the current livepatch, waits for
+upstream transition/free completion, then unloads modules in reverse order;
+each exit unregisters its registered probe.
 
 \subsection{Why This Is Different from Direct Text-Poking}
 
@@ -407,9 +435,12 @@ ROPgadget).
 
 The prototype is open source at
 \url{https://github.com/encrypted-execution/evasive-linux}, Apache
-2.0 licensed. Total non-research code is approximately 1{,}200 lines
-of shell, C, Makefile and Dockerfile (including the CI assertion
-scripts) plus a 140-line livepatch source template, counting comments.
+2.0 licensed. The lifecycle revision described here is implementation
+PR \#11 at commit \texttt{\seqsplit{e49ad4353c2be9f61cf87daabe6263ca8ec39aeb}}
+\cite{evasive_linux_lifecycle}. The repository includes the kernel and
+module build, finite five-generation init script, bounded attacker,
+positive/negative assertions, static lifecycle-policy tests, and
+artifact/provenance tooling.
 
 \subsection{Kernel Build}
 
@@ -417,90 +448,83 @@ Built against Linux 6.6.30 LTS. Configuration is the upstream
 \texttt{tinyconfig} plus two fragments:
 
 \begin{itemize}[leftmargin=*]
-\item \texttt{kernel/livepatch.config} ---
-\texttt{CONFIG\_LIVEPATCH=y}, \texttt{CONFIG\_DYNAMIC\_FTRACE\_WITH\_REGS=y},
-\texttt{CONFIG\_UNWINDER\_ORC=y}, \texttt{CONFIG\_KALLSYMS\_ALL=y},
-\texttt{CONFIG\_KPROBES=y}, \texttt{CONFIG\_OPTPROBES=y},
-\texttt{CONFIG\_MAGIC\_SYSRQ=y}, \texttt{CONFIG\_SAMPLE\_LIVEPATCH=m}.
-\item \texttt{kernel/randomize.config} --- every modern randomization
-knob: \texttt{CONFIG\_RANDOMIZE\_BASE=y} (KASLR base),
-\texttt{CONFIG\_RANDOMIZE\_MEMORY=y} (memory region bases),
-\texttt{CONFIG\_VMAP\_STACK=y}, \texttt{CONFIG\_RANDOMIZE\_KSTACK\_OFFSET=y}
+\item \path{kernel/livepatch.config} ---
+\path{CONFIG_LIVEPATCH=y}, \path{CONFIG_DYNAMIC_FTRACE_WITH_REGS=y},
+\path{CONFIG_UNWINDER_ORC=y}, \path{CONFIG_KALLSYMS_ALL=y},
+\path{CONFIG_KPROBES=y}, \path{CONFIG_OPTPROBES=y},
+\path{CONFIG_MAGIC_SYSRQ=y}, \path{CONFIG_SAMPLE_LIVEPATCH=m}.
+\item \path{kernel/randomize.config} --- the following randomization
+controls: \path{CONFIG_RANDOMIZE_BASE=y} (KASLR base),
+\path{CONFIG_RANDOMIZE_MEMORY=y} (memory region bases),
+\path{CONFIG_VMAP_STACK=y}, \path{CONFIG_RANDOMIZE_KSTACK_OFFSET=y}
 (per-syscall kernel stack offset, the
 RANDKSTACK~\cite{pax_randkstack} equivalent),
-\texttt{CONFIG\_STACKPROTECTOR\_STRONG=y},
-\texttt{CONFIG\_SLAB\_FREELIST\_RANDOM=y},
-\texttt{CONFIG\_SHUFFLE\_PAGE\_ALLOCATOR=y}, and full GCC-plugin
-struct-layout randomization (\texttt{CONFIG\_GCC\_PLUGIN\_RANDSTRUCT=y},
-\texttt{CONFIG\_RANDSTRUCT\_FULL=y}). Two further settings are
-load-bearing and easy to lose silently: \texttt{CONFIG\_RELOCATABLE=y}
+\path{CONFIG_STACKPROTECTOR_STRONG=y},
+\path{CONFIG_SLAB_FREELIST_RANDOM=y},
+\path{CONFIG_SHUFFLE_PAGE_ALLOCATOR=y}, and full GCC-plugin
+struct-layout randomization (\path{CONFIG_GCC_PLUGIN_RANDSTRUCT=y},
+\path{CONFIG_RANDSTRUCT_FULL=y}). Two further settings are
+load-bearing and easy to lose silently: \path{CONFIG_RELOCATABLE=y}
 (without it, \texttt{olddefconfig} drops \texttt{RANDOMIZE\_BASE}
 and \texttt{RANDOMIZE\_MEMORY} from a \texttt{tinyconfig} base) and
-\texttt{CONFIG\_SLUB\_TINY} disabled (it blocks
-\texttt{SLAB\_FREELIST\_RANDOM}). We verified the effective
-\texttt{.config} and the per-boot randomized kernel base for the
-measurements in \S\ref{sec:eval}. A per-build randstruct seed is
-generated from \texttt{/dev/urandom} before the kernel is compiled.
+\path{CONFIG_SLUB_TINY} disabled (it blocks
+\texttt{SLAB\_FREELIST\_RANDOM}). The evaluation checks the effective
+\texttt{.config} and per-boot kernel base (\S\ref{sec:eval}). A per-build
+randstruct seed is generated from \texttt{/dev/urandom} before compilation.
 \end{itemize}
 
-The build runs inside a single \texttt{ubuntu:24.04}-based Docker
-container (\texttt{docker/Dockerfile.kbuild}) that stages the
-kernel source, busybox, and \texttt{gcc-13-plugin-dev} (the only
-non-trivial dependency, required for the randstruct GCC plugin).
+The build runs inside a digest-pinned \texttt{ubuntu:24.04}-based Docker
+container (\path{docker/Dockerfile.kbuild}) that verifies the upstream
+kernel and BusyBox inputs before extraction and installs the build tools,
+OpenPGP verification tooling, and \path{gcc-13-plugin-dev} required for
+randstruct.
 
 \subsection{Livepatch Module Template}
 
 \texttt{livepatches/lp\_template.c} is the source template:
 
 \begin{lstlisting}[language=C]
-static int evasive_lp_@NN@_cmdline_show(struct seq_file *m,
-                                        void *v) {
-    seq_printf(m, "evasive-linux lp_@NN@ - @MSG@\n");
-    return 0;
-}
-static struct klp_func funcs[] = {
-    { .old_name = "cmdline_proc_show",
-      .new_func = evasive_lp_@NN@_cmdline_show, }, { }
-};
-static struct klp_object objs[] = {
-    { .funcs = funcs }, { }
-};
-static struct klp_patch patch = {
-    .mod = THIS_MODULE,
-    .objs = objs,
-    .replace = true,           /* atomic-replace */
-};
-static noinline notrace int
-evasive_trap_reject(struct seq_file *m, void *v) {
-    return -EACCES;
-}
-static int evasive_trap_pre_handler(struct kprobe *p,
-                                    struct pt_regs *regs) {
-    unsigned long ret_addr =
-        *(unsigned long *)kernel_stack_pointer(regs);
-    pr_warn("evasive-linux HONEY-TRAP: superseded patch @NN@ hit "
-            "at %px (caller=%pS) -- call BLOCKED, "
-            "returning -EACCES\n", p->addr, (void *)ret_addr);
-    regs->ip = (unsigned long)evasive_trap_reject;
-    return 1;   /* ip changed: do not single-step */
-}
 static struct kprobe evasive_trap_kp = {
-    .pre_handler = evasive_trap_pre_handler,
+    .pre_handler  = evasive_trap_pre_handler,
+    .post_handler = evasive_trap_post_handler,
+    .flags        = KPROBE_FLAG_DISABLED,
 };
+static void evasive_lp_@NN@_post_patch(struct klp_object *obj) {
+    WRITE_ONCE(evasive_transition_complete, true);
+    complete(&evasive_transition_done);
+}
+
+/* Abridged initialization; full terminal-error handling is in source. */
 static int __init lp_@NN@_init(void) {
     int ret;
-    pr_info("evasive-linux lp_@NN@: new_func at %px\n",
-            evasive_lp_@NN@_cmdline_show);
-    ret = klp_enable_patch(&patch);
-    if (ret) return ret;
-    if (poison_addr) {
+    if (poison_addr) {                    /* absent on generation 01 */
         evasive_trap_kp.addr = (kprobe_opcode_t *)poison_addr;
         ret = register_kprobe(&evasive_trap_kp);
-        if (ret == 0)
-            pr_info("HONEY-TRAP armed at %px\n",
-                    (void *)poison_addr);
+        if (ret)
+            return ret;                   /* predecessor unchanged */
     }
-    return 0;
+    ret = klp_enable_patch(&patch);          /* starts convergence */
+    if (ret)
+        goto err_unregister;
+    if (!wait_for_completion_timeout(&evasive_transition_done,
+            msecs_to_jiffies(transition_timeout_ms))) {
+        evasive_set_failed(EVASIVE_ERROR_TRANSITION_TIMEOUT,
+                           -ETIMEDOUT);
+        wait_for_completion(&evasive_transition_done);
+        return 0;                            /* resident, not ready */
+    }
+    if (poison_addr) {
+        ret = enable_kprobe(&evasive_trap_kp); /* after post_patch */
+        if (ret) {
+            evasive_set_failed(EVASIVE_ERROR_ARM, ret);
+            return 0;     /* committed text stays resident/unhealthy */
+        }
+        evasive_probe_armed = true;
+        if (evasive_validate_armed_probe())
+            return 0;     /* validation failure is also terminal */
+    }
+    evasive_state = EVASIVE_STATE_READY;
+    return 0;             /* source then emits GENERATION_READY */
 }
 \end{lstlisting}
 
@@ -514,209 +538,249 @@ busybox initramfs.
 
 \subsection{Demo Init Script and Attacker}
 
-The initramfs \texttt{/init} loads the five generations in sequence:
+The initramfs \texttt{/init} starts four workers pinned to four vCPUs, then
+loads \texttt{lp\_01.ko} through \texttt{lp\_05.ko} in one finite sequence.
+For generations 02--05 it passes the preceding replacement address as
+\texttt{poison\_addr}; after every load it requires converged, ready,
+unoptimized health before continuing. The workers repeatedly read
+\texttt{/proc/cmdline} and count observations made while an upstream
+livepatch transition is active. A read rejection, invalid generation output,
+or absence of in-transition observations fails the run. Final legitimate
+output must come from generation 05.
 
-\begin{lstlisting}[language=bash]
-PREV=0
-for nn in 01 02 03 04 05; do
-    insmod /lib/modules/lp_${nn}.ko poison_addr=0x${PREV}
-    CUR=$(dmesg | grep "lp_${nn}: new_func"\
-        | tail -1 | awk '{print $NF}')
-    PREV=${CUR}
-done
-# Demo 03b: invoke the very first generation's stale address.
-insmod /lib/modules/attacker.ko addr=0x${FIRST_ADDR}
-\end{lstlisting}
+Next, \texttt{attacker.ko} invokes generation 01's stale entry in four
+bounded phases: one synchronous call, one call followed by immediate unload,
+four calls with an inter-call delay followed by delayed unload, and 64
+consecutive calls. It accepts 1--4096 calls, so these workloads are not
+unbounded fuzzers. The optional delay paces calls only; it is not a lifecycle
+or thread-completion synchronization mechanism. Every invocation runs in a kthread with a valid
+\texttt{seq\_file}; summaries count \texttt{-EACCES}, success, and other
+returns. The default waits for a result completion, while a read-only
+\texttt{done} attribute supports delayed polling.
 
-\texttt{attacker.ko} is intentionally minimal: it accepts an
-\texttt{addr} module parameter, spawns a kthread, and dispatches an
-indirect call through that address, passing a valid
-\texttt{seq\_file} so that, if nothing stops it, the stale body runs
-cleanly. It then logs the call's return value and whatever the stale
-code wrote: \texttt{-13} and nothing when the trap blocks the call,
-\texttt{0} and the superseded generation's text when it does not. The
-kernel module stands in for a control-flow-hijack primitive so that
-the attack is reproducible; a real attacker could not load one.
+Thread lifetime is explicit. Initialization creates a parked thread, takes
+a task reference before waking it, and broadcasts result completion. The
+thread remains in loaded module text behind a release completion. Exit waits
+for the result, releases the thread, joins it with \texttt{kthread\_stop()},
+and only then drops the reference. Immediate, delayed, and repeated unloads
+therefore do not rely on a fixed sleep or leave a thread accessing unloaded
+text or freed task metadata. The module stands in for a control-flow-hijack
+primitive so the attack is reproducible; it is not a claim that an adversary
+can load a module.
 
-A second module, \texttt{layout\_attacker.ko}, models an attacker who
-knows the published image: it reads \texttt{linux\_banner} at its
-build-time \texttt{System.map} address via
-\texttt{copy\_from\_kernel\_nofault}, which faults harmlessly
-(\texttt{-EFAULT}) when KASLR has moved the kernel. Booting with
-\texttt{nokaslr evasive\_unprotected} gives an unprotected control run
-of the same artifacts: no KASLR, and no honey-traps armed.
+A second module, \texttt{layout\_attacker.ko}, reads \texttt{linux\_banner}
+at its build-time \texttt{System.map} address via
+\texttt{copy\_from\_kernel\_nofault}. With KASLR active, the local protected
+run returns \texttt{-EFAULT}; booting the same artifacts with
+\texttt{nokaslr evasive\_unprotected} disables KASLR and trap arming, so the
+stale body and static-banner control both execute. Cleanup disables the
+current livepatch, waits for disable/free completion, unloads in reverse
+order, and reports completion.
 
-\subsection{Reproducibility}
+\subsection{Reproduction and Artifact Provenance}
 
-A GitHub Actions workflow (\texttt{.github/workflows/ci.yml}) runs
-on every push:
+The build uses Linux 6.6.30 and BusyBox 1.36.1. Their release archives have
+pinned SHA-256 identities and are authenticated with detached signatures and
+full maintainer-key fingerprints before extraction. The Docker build base is
+pinned to the linux/amd64 Ubuntu 24.04 manifest digest
+\texttt{\seqsplit{sha256:2cdbdced2e493da98397988c0b9d4da21e8d4e4294a9bda51ee17d2df95e246a}}.
+The three GitHub Actions dependencies are pinned to reviewed full commit
+SHAs rather than movable tags. Exact source hashes, fingerprints, action
+pins, and reproduction commands are checked into
+\texttt{provenance/reproduction-manifest.md} and
+\texttt{provenance/upstream-sources.sha256}~\cite{evasive_linux_reproduction}.
 
-\begin{itemize}[leftmargin=*]
-\item Three demo jobs (\texttt{demo-01}, \texttt{demo-02},
-\texttt{demo-03}) each build their respective kernel, livepatch
-modules, and initramfs, then boot in QEMU.
-\item Each job asserts the expected \texttt{dmesg} signature.
-demo-03 runs \texttt{scripts/assert-demo-03.sh} in three modes. On
-the protected boot, the \emph{success} test requires all five
-generations at distinct addresses, four armed traps, a legitimate
-\texttt{/proc/cmdline} reader still reaching the current generation
-after the attack, a correct userland workload, and no oops. The
-\emph{negative} test requires KASLR active at runtime, the trap to name
-\texttt{attacker\_thread} as caller, the stale call to return
-\texttt{-13} with no output from the superseded code, and the
-hardcoded-address read to miss. On the unprotected control boot,
-the \emph{control} test requires both attacks to succeed and the
-negative test to fail on that log. Further boots check that the kernel
-base changes across boots.
-\item A hygiene job runs shellcheck across all shell scripts and
-verifies the research-dossier and config-fragment manifest.
-\end{itemize}
+Each artifact-producing build writes \texttt{artifact-manifest.txt} with the
+source commit and dirty/clean state, base image, initramfs, and boot/assert
+commands, plus \texttt{SHA256SUMS} over the listed outputs. Separate
+\texttt{standalone-modules.sha256} and
+\texttt{initramfs-modules.sha256} records are compared with both
+\texttt{diff} and \texttt{cmp} before archiving. These records establish the
+identity and internal consistency of a particular artifact set; they do not
+by themselves claim bit-for-bit reproducibility across every host.
 
-Wall time on \texttt{ubuntu-latest} runners: 4--7 minutes per demo
-job. Anyone can verify the result with one command:
-\texttt{make demo-03}.
+The workflow builds and boots demos 01--03 and retains raw logs, effective
+configs, \texttt{System.map}, modules, initramfs, and manifests for 14 days.
+The demo-03 job runs protected success/negative assertions, an unprotected
+control, a fault-injection boot, and a bounded KASLR-collision retry. Static
+checks execute the exact lifecycle decision table and corrupted-evidence
+controls but are not substitutes for QEMU SMP or fault evidence. Individual
+job/run results must be consulted rather than treating the presence of a
+workflow, a historical run, or this paper as proof that every job at every
+revision passed. Locally, \texttt{make demo-03} builds the demonstration;
+the reproduction manifest gives the separate four-vCPU protected, control,
+and fault commands.
 
 \section{Evaluation}
 \label{sec:eval}
 
-We evaluate \emph{feasibility} and \emph{behavioral correctness}, and
-also report an external historical microbenchmark record of
-per-generation cycle cost (\S\ref{sec:microbench}). That timing record
-and the coverage count below are \textbf{non-reproduced in this
-repository}: their instrumented variant, scripts, and raw data are not
-present, and CI does not regenerate them. They are not CI evidence or
-output of the current five-generation pipeline. The timing experiment
-used emulation and an idle minimal kernel, so even as an external record
-it does not predict production cadence; whether it survives a production
-task population is open question 1 (\S\ref{sec:limitations}). Current
-QEMU evidence is limited to the behavioral tests and raw artifact/log
-manifest described in \texttt{provenance/reproduction-manifest.md}.
+We separate three kinds of evidence. First, exact current-lifecycle console
+summaries come from local QEMU runs made while validating implementation PR
+\#11~\cite{evasive_linux_lifecycle}; they are behavioral evidence, not timing
+benchmarks, and the paper build does not regenerate them. These development
+logs are not treated as clean-release attestations; commit-specific CI artifact
+manifests independently record source state and reproduction inputs. Second,
+explicitly historical Actions run 50683431365 establishes the earlier five-placement
+end-to-end result. Third, the 90-cycle timing table and symbol-count estimate
+are \textbf{external, unreproduced historical author measurements}. This
+repository contains neither that instrumented variant and raw data nor the
+benchmark/coverage scripts, and CI does not regenerate those tables. They
+must not be cited as current implementation results or CI truths. Reproduction
+of current behavior uses the per-run logs and manifests described in
+\texttt{provenance/reproduction-manifest.md}, not the historical tables.
 
-\subsection{Five Distinct Placements}
+\subsection{Current Lifecycle: Five Deterministic Placements}
 
-Captured from the CI run of the protected kernel at the repository
-revision this text describes (GitHub Actions run 50683431365):
+The current local protected run placed the five replacement bodies at these
+boot-specific addresses and reported \texttt{state=ready},
+\texttt{transition\_complete=1}, \texttt{timed\_out=0}, and
+\texttt{optimized=0} for every generation:
+
+\begin{lstlisting}
+lp_01: new_func at ffffffffc00be173
+lp_02: new_func at ffffffffc00c5173
+lp_03: new_func at ffffffffc00ce173
+lp_04: new_func at ffffffffc00d7173
+lp_05: new_func at ffffffffc00de173
+[STRESS] multi-vCPU legitimate in-transition calls: OK calls=153 transition_observations=7 rejected=0
+\end{lstlisting}
+
+The five addresses are pairwise distinct, but they are allocator outcomes,
+not samples from a placement PRNG. They vary with KASLR, module layout, and
+allocation history and must not be hardcoded as expected output for another
+build. Generations 02--05 also reported their predecessor probes registered,
+armed, and unoptimized. The SMP control observed 153 valid legitimate reads,
+including seven observations during transitions, and rejected none. These
+counts describe this run only; the assertions require positive call and
+in-transition counts rather than these particular totals.
+
+\subsection{Protected Stale Calls and Unprotected Controls}
+\label{sec:trapfires}
+
+The four protected workload summaries and final read-only status were:
+
+\begin{lstlisting}
+[ATTACKER_TEST] phase=single calls=1 rejected=1 succeeded=0 other=0 done=1 hits_before=0 hits_after=1 hit_delta=1
+[ATTACKER_TEST] phase=immediate-unload calls=1 rejected=1 succeeded=0 other=0 done=1 hits_before=1 hits_after=2 hit_delta=1
+[ATTACKER_TEST] phase=delayed-unload calls=4 rejected=4 succeeded=0 other=0 done=1 hits_before=2 hits_after=6 hit_delta=4
+[ATTACKER_TEST] phase=repeated calls=64 rejected=64 succeeded=0 other=0 done=1 hits_before=6 hits_after=70 hit_delta=64
+[TRAP_STATUS] name=lp_02 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=70 unexpected_post_hits=0 sequence=70 caller=0xffffffffc00e50ce cpu=2
+\end{lstlisting}
+
+Exactly $1+1+4+64=70$ calls returned \texttt{-EACCES}; no protected phase
+reported a success or another return value. Each phase's atomic hit delta
+matched its call count, final hits and ring sequence were both 70, and the
+latest raw caller record was non-zero. The stale body produced no protected
+output. No synchronous per-hit symbolizing message occurred, and the
+unexpected post-handler count remained zero. All immediate, delayed, and
+repeated module exits joined their worker and completed. After cleanup
+disabled and finished the current livepatch transition, the reverse-order
+unload completed; generation 02's exit retained its final count of 70.
+
+The same artifacts under \texttt{nokaslr evasive\_unprotected} provided the
+negative-control falsification. In particular:
+
+\begin{lstlisting}
+[ATTACKER_TEST] phase=repeated calls=64 rejected=0 succeeded=64 other=0 done=1 hits_before=0 hits_after=0 hit_delta=0
+[TRAP_STATUS] name=lp_02 state=ready transition_complete=1 timed_out=0 registered=0 armed=0 optimized=0 error=0 hits=0 unexpected_post_hits=0 sequence=0 caller=0x0000000000000000 cpu=0
+layout-attacker: read at ffffffff8163e4e0 OK: 'Linux version 6.6.30 (root@d246'
+[NEGATIVE] stale-pointer injection: SUCCEEDED (stale code ran)
+[NEGATIVE] hardcoded-layout read: SUCCEEDED (kernel at published address)
+\end{lstlisting}
+
+The protected boot's corresponding static-address read at
+\texttt{ffffffff8163e4e0} failed with \texttt{-14} (\texttt{-EFAULT}). The
+protected negative assertions fail on the unprotected log by construction.
+Thus the control distinguishes blocking from a test that would pass even if
+stale execution and the published-address read still worked.
+
+\subsection{Failure and Revert Controls}
+
+A separate \texttt{evasive\_fault} boot used a real
+\texttt{register\_kprobe()} call at invalid predecessor address
+\texttt{0x1}. It returned \texttt{-2} before \texttt{klp\_enable\_patch()},
+left neither an lp\_02 module nor livepatch object, and preserved lp\_01's
+output. This is an actual denied registration, not a mocked verdict.
+A separate explicit \texttt{inject\_arm\_error=1} control exercised the
+post-convergence failure policy:
+\begin{lstlisting}
+state=arm-failed transition_complete=1 timed_out=0 registered=1 armed=0 optimized=0 error=-5
+\end{lstlisting}
+No readiness marker appeared, and legitimate output failed closed. The
+injected \texttt{-EIO} control does not claim that a natural arm failure was
+observed. Cleanup completed the upstream disable/free transition before
+module removal.
+
+Demo 01 separately captures the literal boot cmdline, observes the sample
+patch, disables it, waits for upstream completion, and compares the reverted
+string. Its local run emitted exactly:
+
+\begin{lstlisting}
+[5] Reverted output: console=ttyS0 panic=5 loglevel=7 no_hash_pointers
+[6] Unload completed patch module
+[DEMO01] baseline_final=exact patched_after_revert=absent transition=complete unload=complete
+\end{lstlisting}
+
+This is an exact revert/unload result for the local run, not a claim based
+only on seeing a revert-looking string or on initiating module removal.
+
+\subsection{Historical Five-Placement Evidence}
+
+For continuity with the archived paper, GitHub Actions run 50683431365 at
+source commit \texttt{\seqsplit{fde29fb3875612bd9780cf6c432be78031a181a2}} established
+an earlier end-to-end result:
 
 \begin{lstlisting}
 kernel _text this boot: ffffffffafa00000
-KASLR: ACTIVE (kernel base randomized at boot)
-[Gen 01] insmod lp_01.ko (no honey-trap on first generation)
-         placement: ffffffffc0141043
-[Gen 02] insmod lp_02.ko poison_addr=0xffffffffc0141043
-         placement: ffffffffc0148043
-         trap:      HONEY-TRAP armed at ffffffffc0141043
-[Gen 03] insmod lp_03.ko poison_addr=0xffffffffc0148043
-         placement: ffffffffc0151043
-         trap:      HONEY-TRAP armed at ffffffffc0148043
-[Gen 04] insmod lp_04.ko poison_addr=0xffffffffc0151043
-         placement: ffffffffc015a043
-         trap:      HONEY-TRAP armed at ffffffffc0151043
-[Gen 05] insmod lp_05.ko poison_addr=0xffffffffc015a043
-         placement: ffffffffc0161043
-         trap:      HONEY-TRAP armed at ffffffffc015a043
+lp_01 placement: ffffffffc0141043
+lp_02 placement: ffffffffc0148043
+lp_03 placement: ffffffffc0151043
+lp_04 placement: ffffffffc015a043
+lp_05 placement: ffffffffc0161043
 \end{lstlisting}
 
-Each generation lands at a distinct kernel-virtual address. The
-inter-generation delta (0x7000--0x9000 bytes) is the module allocator's
-natural padding plus per-module sections; no extra entropy is
-required beyond the underlying KASLR.
+That run used the predecessor lifecycle and synchronous hit reporting; it is
+not relabeled here as evidence for the current callback, initially-disabled
+registration, atomic telemetry, SMP, or join controls. Its historical
+blocking and unprotected stale-body results motivate, but do not replace,
+the current controls above.
 
-\subsection{Honey-Trap Fires and Blocks}
-\label{sec:trapfires}
-
-Continuing the same boot, the attacker module is loaded and dispatches
-a call to the very first generation's address:
-
-\begin{lstlisting}
-Loading attacker.ko addr=0xffffffffc0141043
-attacker: dispatching call to ffffffffc0141043 ...
-evasive-linux HONEY-TRAP: superseded patch 02 hit at
-    ffffffffc0141047 (caller=attacker_thread+0x58/0xe6
-    [attacker]) -- call BLOCKED, returning -EACCES
-attacker: call to ffffffffc0141043 returned -13,
-    stale code output: ''
-\end{lstlisting}
-
-The kprobe installed by generation 02 (at the entry of generation 01's
-superseded function) fired on the attacker's indirect call, named the
-attacker's kthread as the caller, and diverted the call: the attacker
-received \texttt{-13} (\texttt{-EACCES}) and the superseded body wrote
-nothing. A legitimate \texttt{/proc/cmdline} read after the attack
-still returned the current generation's output
-(\texttt{evasive-linux lp\_05 --- generation 05}), and the boot
-completed without an oops. The address reported by the trap
-(\texttt{...047}) is offset 4 from the function entry
-(\texttt{...043}): disassembly of \texttt{lp\_01.ko} shows a 4-byte
-\texttt{endbr64} at the entry followed by the \texttt{\_\_fentry\_\_}
-call site, which is where the kprobe attaches.
-
-\paragraph{Unprotected control.} The same artifacts booted with
-\texttt{nokaslr evasive\_unprotected} (no KASLR, no traps armed), same
-CI run:
-
-\begin{lstlisting}
-kernel _text this boot: ffffffff81000000
-attacker: call to ffffffffc0000043 returned 0,
-    stale code output: 'evasive-linux lp_01 - generation 01'
-layout-attacker: read at ffffffff814322c0 OK:
-    'Linux version 6.6.30 (root@7bd6'
-\end{lstlisting}
-
-Without the trap the stale call executes the superseded code, and
-without KASLR the \texttt{System.map} address of
-\texttt{linux\_banner} is correct. On the protected boot above, the
-same read failed:
-\texttt{layout-attacker: read at ffffffff814322c0 FAILED (-14)}.
-
-\subsection{Clean Disarm}
-
-On demo teardown, modules are \texttt{rmmod}'d in reverse order. Each
-unload prints its trap-disarm message:
-
-\begin{lstlisting}
-evasive-linux lp_05: HONEY-TRAP at ffffffffc015a047 disarmed
-evasive-linux lp_04: HONEY-TRAP at ffffffffc0151047 disarmed
-evasive-linux lp_03: HONEY-TRAP at ffffffffc0148047 disarmed
-evasive-linux lp_02: HONEY-TRAP at ffffffffc0141047 disarmed
-\end{lstlisting}
-
-\subsection{KASLR-on-KASLR}
+\subsection{Boot KASLR versus Finite Placement}
 \label{sec:kaslr}
 
-The kernel is built with the full randomization stack
-(\texttt{RANDSTRUCT\_FULL}, \texttt{RANDOMIZE\_BASE},
-\texttt{RANDOMIZE\_MEMORY}, \texttt{VMAP\_STACK},
-\texttt{RANDOMIZE\_KSTACK\_OFFSET},
-\texttt{SLAB\_FREELIST\_RANDOM}), and we verified it is effective
-rather than merely requested: across three boots of the measurement
-kernel, \texttt{\_text} landed at \texttt{0xffffffff85600000},
-\texttt{0xffffffff8c800000}, and \texttt{0xffffffff8b800000}
-(link address \texttt{0xffffffff81000000}), and the module region
-base shifted likewise, so absolute generation addresses differ per
-boot while inter-generation deltas remain similar. The
-livepatch-driven re-randomization stacks atop boot-time randomization
-multiplicatively: an attacker who somehow recovers KASLR base still
-faces fresh per-generation placement.
+The kernel enables \path{RANDSTRUCT_FULL}, \path{RANDOMIZE_BASE},
+\path{RANDOMIZE_MEMORY}, \path{VMAP_STACK},
+\path{RANDOMIZE_KSTACK_OFFSET}, and \path{SLAB_FREELIST_RANDOM}. The protected control requires KASLR to be
+active at runtime; the unprotected control requires it to be off. A separate
+bounded check permits up to two additional boots if a base collision occurs,
+rather than looping indefinitely. The local implementation runs observed
+different kernel bases across boots.
 
-\subsection{Microbenchmarks: Cycle Cost and Cadence Floor}
+This boot-time randomization is distinct from the five module placements.
+The demonstration does not multiply entropy claims, implement fresh
+per-generation PRNG placement, or establish a continuous cadence. It shows
+only that five manually loaded replacement modules occupy distinct addresses
+in a run and that the boot base can change between runs.
+
+\subsection{External Historical Timing Record}
 \label{sec:microbench}
 
-We instrumented the livepatch template with \texttt{ktime\_get\_ns()}
-timestamps around \texttt{klp\_enable\_patch()},
-\texttt{register\_kprobe()}, and \texttt{unregister\_kprobe()}, and
-streamed 30 generations back-to-back with no inter-generation sleep,
-polling \texttt{/sys/kernel/livepatch/lp\_NN/transition} from the
-init script to time consistency-model convergence. Three boots,
-90 cycles total. Environment: QEMU 8.2.2, TCG emulation (no KVM),
-2~vCPUs (\texttt{qemu64,+rdrand}, so KASLR has an entropy source),
-2~GiB RAM, Linux 6.6.30 tinyconfig-derived kernel as in
-\S\ref{sec:impl} with the full randomization stack verified
-effective (\S\ref{sec:kaslr}), busybox initramfs, otherwise idle
-system.
-TCG emulation inflates absolute latencies relative to bare metal and
-an idle tinyconfig system has far fewer tasks to converge than a
-production kernel; these numbers are therefore a feasibility floor
-for the mechanism, not a production cadence prediction.
+\paragraph{Status: external and unreproduced.} The archived author record
+reports a v1.0-era 30-generation variant instrumented with
+\texttt{ktime\_get\_ns()} around \texttt{klp\_enable\_patch()},
+\texttt{register\_kprobe()}, and \texttt{unregister\_kprobe()}, with sysfs
+transition polling across three boots and 90 cycles total. The reported
+environment was QEMU 8.2.2 TCG emulation without KVM, two vCPUs
+(\texttt{qemu64,+rdrand}), 2~GiB RAM, an otherwise idle Linux 6.6.30
+tinyconfig-derived kernel, and a BusyBox initramfs.
+
+The exact variant, benchmark scripts, raw 90 samples, and measurement commit
+are unavailable in this repository. Consequently, this draft preserves the
+table as an external historical record, not as a measurement performed by
+the current five-generation implementation or validated by CI. Its reported
+environment also warns against extrapolation: TCG and an idle minimal task
+population do not predict bare-metal or production cadence. No raw-data-free
+variance check, confidence interval, or security conclusion is added here.
 
 \begin{table}[h]
 \centering
@@ -732,38 +796,27 @@ Transition convergence               & 90 & 11.33 & 12.46 & 15.42 & 18.87 \\
 Full cycle (load $\rightarrow$ converged) & 90 & 32.01 & 35.11 & 41.85 & 64.01 \\
 \bottomrule
 \end{tabular}
-\caption{Per-generation costs in milliseconds. \texttt{insmod} wall
-time includes module load, \texttt{klp\_enable\_patch()}, and
-\texttt{register\_kprobe()}. Transition convergence is measured from
-\texttt{insmod} return until the sysfs \texttt{transition} flag
-clears. QEMU/TCG, idle tinyconfig system; see text for caveats.}
+\caption{\textbf{External, unreproduced historical record} of
+per-generation costs in milliseconds in a v1.0-era variant, not current CI
+output. \texttt{insmod} wall time was reported to include module load,
+\texttt{klp\_enable\_patch()}, and \texttt{register\_kprobe()}. Transition
+convergence was measured from \texttt{insmod} return until the sysfs
+\texttt{transition} flag cleared. QEMU/TCG, idle tinyconfig system; the raw
+samples and scripts are unavailable.}
 \label{tab:microbench}
 \end{table}
 
-Three observations. First, the consistency model is not the
-bottleneck on a quiet system: convergence (median 12.5\,ms) is the
-same order as module loading itself, and the full
-load-to-converged cycle completes in a median 35\,ms --- two orders
-of magnitude inside the 1.5--3.5\,s re-randomization interval upper
-bound Ahmed et al.\ \cite{ahmed_rerand} derive for JIT-ROP gadget
-convergence. Whether this survives a production task population,
-long-sleeping kernel threads, and real workload is the open question
-of \S\ref{sec:limitations}; the mechanism itself imposes no
-seconds-scale floor. Second, the honey-trap is cheap to maintain:
-arming and disarming a kprobe each cost a median $\approx$5.2\,ms
-under emulation, dominated by \texttt{text\_poke\_bp} synchronization
-rather than by anything specific to this construction. Third, all
-30 generations in each boot landed at distinct addresses
-(inter-generation delta 0x7000 bytes), with the module region
-itself randomized per boot (generation~1 at
-\texttt{0xffffffffc00f9000}, \texttt{0xffffffffc0323000}, and
-\texttt{0xffffffffc0232000} in the three boots), and the attacker
-dispatch to generation~1 fired generation~2's trap in every boot,
-reproducing \S\ref{sec:trapfires} at 30-generation scale. These measurements were taken
-with the v1.0 log-only handler; the blocking handler changes only the
-body of \texttt{pre\_handler}, not the arm/disarm path
-(\texttt{register\_kprobe}/\texttt{unregister\_kprobe}) or the
-livepatch transition timed here.
+The historical text reported a 12.46\,ms median transition convergence,
+35.11\,ms median full cycle, and approximately 5.2\,ms median kprobe
+arm/disarm operations. Without the raw data and variant, this draft does not
+turn those summaries into a current cadence floor, a production overhead
+estimate, or a claim of safety against the 1.5--3.5\,s JIT-ROP interval
+discussed by Ahmed et al.~\cite{ahmed_rerand}. Nor does it transfer reported
+30-generation placement and trap behavior to the current lifecycle. The
+historical variant used the old log-only handler and old registration path;
+the current initially-disabled prevalidation, post-convergence arming,
+terminal health handling, and deferred telemetry were not the operations
+captured by this table. Current performance remains unmeasured.
 
 \subsection{Coverage Upper Bound}
 
@@ -793,19 +846,17 @@ achievable coverage.
 \subsection{Cadence Floor}
 
 The unified consistency model \cite{poimboeuf_consistency} converges
-``usually within a few seconds'' per upstream documentation. Our
-microbenchmark (\S\ref{sec:microbench}) measures a median 35\,ms
-full cycle and 12.5\,ms transition convergence --- but on an idle
-minimal kernel under emulation, with few tasks to converge. On a
-production system the lower bound will be governed by long-sleeping
-kernel threads (\texttt{kthreadd}, idle workers) and IPI cost, and
-could plausibly reach the 1--10 second range; sysfs exposes a
-\texttt{force} knob to break stuck transitions. JIT-ROP measurements
-\cite{ahmed_rerand} place the danger threshold at 1.5--3.5 seconds
-for function-level rerand. Whether production convergence stays
-inside that bound is the central open measurement; the mechanism
-itself imposes no seconds-scale floor. Block-granular re-randomization within livepatch (in the
-spirit of Remix \cite{remix}) is a natural next step.
+``usually within a few seconds'' per upstream documentation. The external
+historical table (\S\ref{sec:microbench}) reports lower medians on an idle
+minimal kernel under emulation, but it is unreproduced and does not measure
+the current lifecycle. This finite demo has no periodic cadence at all.
+A future continuous implementation would need measurements with production
+task populations, long-sleeping kernel threads, IPI cost, and adversarial
+load before comparison with the 1.5--3.5-second JIT-ROP range
+\cite{ahmed_rerand}. The current module's bounded wait is a health guard,
+not a measured performance bound; timeout never arms early or reports
+readiness. Block-granular re-randomization within livepatch, in the spirit of
+Remix \cite{remix}, remains future work.
 
 \subsection{Entry-Only Trap}
 
@@ -849,8 +900,8 @@ A re-randomization cycle that moves a function's code also
 invalidates any place its address is hard-coded:
 
 \begin{itemize}[leftmargin=*]
-\item \texttt{\_\_jump\_table} entries (static keys / jump labels).
-\item \texttt{.altinstructions} (CPU-feature-conditional code
+\item \path{__jump_table} entries (static keys / jump labels).
+\item \path{.altinstructions} (CPU-feature-conditional code
 patches).
 \item Paravirt op tables (\texttt{pv\_ops}, inline-patched in
 some configurations).
@@ -874,14 +925,20 @@ equivalent disclosure defeats it. Whether the disclosure primitives
 that motivated continuous rerand (e.g., EntryBleed
 \cite{entrybleed}) survive lockdown is itself an open question.
 
-\subsection{Memory and Module-Slot Pressure}
+\subsection{Memory, Module Lifetime, and Sanitizer Coverage}
 
-Every cycle leaves a stale module loaded. Atomic-replace plus
-periodic \texttt{rmmod} keeps the steady-state count bounded, but
-each cycle pays for new module allocation, BTF generation, and
-kallsyms churn. Long-running systems may exhaust module slot space
-or fragment the module address region; mitigation likely requires a
-custom slot recycler.
+In this finite demo, superseded modules remain loaded so their owned traps
+persist; all five are explicitly disabled and unloaded during final teardown.
+There is no periodic \texttt{rmmod} recycler or demonstrated steady-state
+continuous operation. A future long-running implementation must bound module
+allocation, BTF and kallsyms churn, address-region fragmentation, and the
+lifetime of every trap before it can claim bounded memory use.
+
+The current QEMU runs exercise functional lifecycle and negative controls,
+not KASAN- or KCSAN-enabled boots. Ownership, bounded state, and thread joins
+are designed to be sanitizer-friendly, but no sanitizer runtime result is
+claimed. General kernel-wide concurrency, memory-safety, and long-uptime
+validation remain open.
 
 \section{Related Work}
 \label{sec:related}
@@ -956,10 +1013,10 @@ the post-supersession dead code left by livepatch's atomic-replace as
 the deception surface. Detection-only approaches (ROPscan, kBouncer
 \cite{kbouncer}) verify return targets but do not trap. We are
 unaware of prior published work that proposes the specific
-construction: \emph{after a function is redirected by livepatch,
-register a kprobe at the now-unreachable previous-generation entry as
-a tripwire that refuses the call and records the caller}. In Crane et
-al.'s terms, the construction both cancels the attack and logs it.
+construction: \emph{prevalidate a disabled previous-generation entry
+probe, enable it only after livepatch convergence, refuse stale calls,
+and retain raw caller evidence for deferred reporting}. In Crane et
+al.'s terms, the construction both cancels the attack and records it.
 
 \subsection{Build-Time Diversification}
 
@@ -979,7 +1036,7 @@ the current generation's layout.
 \label{sec:discussion}
 
 \paragraph{Why hasn't this been built?} Probably four reasons,
-combined: (1) the \texttt{\_\_jump\_table} / \texttt{.altinstructions}
+combined: (1) the \path{__jump_table} / \path{.altinstructions}
 consistency engineering is non-trivial; (2) JIT-ROP \cite{jit_rop}
 established a perception that any sub-instruction-granularity rerand
 is insufficient against a determined attacker with disclosure
@@ -1037,27 +1094,28 @@ terminals, banks, airline reservation systems and ATMs.
 \section{Conclusion}
 \label{sec:conclusion}
 
-The Linux kernel ships, today, with the precise infrastructure
-required to continuously re-randomize its own \texttt{.text}: per-function
+Linux provides transport primitives for this construction: per-function
 ftrace-driven redirection, a transitional consistency model, and
-atomic-replace for cumulative patches. It was engineered for CVE
-hot-fixing, but it is also a moving-target transport. The dead code
-left behind by atomic-replace is not waste; it is a perfectly-shaped
-honey surface, and a kprobe at its entry converts a stale function
-pointer in an attacker's working memory from a callable entry point
-into a refused, self-incriminating call. Both observations appear to be unexplored
-in the literature, and both fit naturally with mainline Linux.
+atomic-replace for cumulative patches. Superseded module text also provides
+a honey surface on which a properly lifecycle-ordered entry kprobe can turn
+a stale function pointer into a refused, recorded call. The demonstrated
+security property is deliberately narrow: entry calls are blocked after
+convergence, while legitimate callers use the active replacement and
+mid-body gadgets remain out of scope.
 
-We have demonstrated the construction end-to-end. The prototype is
-small, open, CI-validated, and reproducible in fifteen minutes with
-one command. The interesting questions --- how fast can we cycle,
-how much of \texttt{vmlinux} can we cover, how to keep
-\texttt{\_\_jump\_table} consistent across cycles --- are now
-concrete engineering problems on top of a working baseline rather
-than open theoretical questions.
+The current end-to-end artifact is a finite five-placement demonstration,
+not a finished continuous rerandomizer. Its initially-disabled probe
+prevalidation, upstream post-convergence arming, terminal failure health,
+unoptimized blocking path, atomic deferred telemetry, concurrent legitimate
+readers, joinable bounded attacker, unprotected controls, and real
+registration-failure control establish behavioral feasibility for that
+slice. Scheduling, entropy policy, broad function coverage, patched-in
+address consistency, sanitizer validation, long-uptime module reclamation,
+and production cadence remain future work. The external historical timing
+and coverage tables do not answer those questions for the current code.
 
-\paragraph{Availability.} Source, research dossiers, and
-reproducible CI:
+\paragraph{Availability.} Source, research dossiers, reproduction commands,
+per-run artifact manifests, and provenance pins:
 \url{https://github.com/encrypted-execution/evasive-linux}.
 
 \paragraph{Acknowledgments.} The author thanks the upstream livepatch
