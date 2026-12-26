@@ -1,50 +1,69 @@
-# Dockerfile.kbuild — vanilla-Linux build environment for evasive-linux.
+# Reproducible vanilla-Linux 6.6.30 / BusyBox 1.36.1 build environment.
 #
-# Stages Linux 6.6.30 (matches encrypted-linux for inter-project
-# alignment) and busybox 1.36.1. No scrambling, no encrypted-linux
-# patches — just an ordinary kernel build environment that we use to
-# produce a livepatch-enabled image.
-#
-# Build:  docker build -t evasive-linux-kbuild -f docker/Dockerfile.kbuild .
-
-FROM --platform=linux/amd64 ubuntu:24.04
+# Official Ubuntu 24.04 amd64 image manifest, resolved 2026-12-26.
+FROM --platform=linux/amd64 ubuntu:24.04@sha256:2cdbdced2e493da98397988c0b9d4da21e8d4e4294a9bda51ee17d2df95e246a
 
 ENV DEBIAN_FRONTEND=noninteractive
-# Enable Ubuntu universe so gcc-13-plugin-dev is available (needed for
-# CONFIG_GCC_PLUGIN_RANDSTRUCT — struct-layout randomization is part of
-# "all randomizing possible").
 RUN sed -i 's/Components: main$/Components: main universe/' \
         /etc/apt/sources.list.d/ubuntu.sources && \
     apt-get update && apt-get install -y --no-install-recommends \
-        build-essential \
-        bc bison flex \
-        libelf-dev libssl-dev \
-        ncurses-dev \
-        wget xz-utils ca-certificates \
-        cpio gzip \
-        rsync \
-        python3 \
-        kmod \
-        file \
-        git \
-        gcc-13-plugin-dev \
+        build-essential bc bison flex libelf-dev libssl-dev ncurses-dev \
+        wget xz-utils ca-certificates cpio gzip rsync python3 kmod file git \
+        gcc-13-plugin-dev gnupg \
     && rm -rf /var/lib/apt/lists/*
 
-# Linux kernel — same LTS as encrypted-linux.
-ARG LINUX_VERSION=6.6.30
-ARG LINUX_URL=https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-${LINUX_VERSION}.tar.xz
 WORKDIR /opt
-RUN wget -q "${LINUX_URL}" -O linux.tar.xz && \
+ARG LINUX_VERSION=6.6.30
+ARG LINUX_SHA256=b66a5b863b0f8669448b74ca83bd641a856f164b29956e539bbcb5fdeeab9cc6
+# Primary fingerprint published at https://www.kernel.org/signature.html.
+ARG KERNEL_RELEASE_FINGERPRINT=647F28654894E3BD457199BE38DBBDC86092693E
+RUN wget -q "https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-${LINUX_VERSION}.tar.xz" \
+        -O linux.tar.xz && \
+    wget -q "https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-${LINUX_VERSION}.tar.sign" \
+        -O linux.tar.sign && \
+    echo "${LINUX_SHA256}  linux.tar.xz" | sha256sum -c - && \
+    install -d -m 700 /tmp/kernel-keys && \
+    gpg --batch --homedir /tmp/kernel-keys --locate-keys gregkh@kernel.org && \
+    KERNEL_ACTUAL_FPR="$(gpg --batch --homedir /tmp/kernel-keys --with-colons \
+        --fingerprint gregkh@kernel.org | awk -F: '$1 == "fpr" {print $10; exit}')" && \
+    test "${KERNEL_ACTUAL_FPR}" = "${KERNEL_RELEASE_FINGERPRINT}" && \
+    gpg --batch --homedir /tmp/kernel-keys --export gregkh@kernel.org \
+        > /tmp/kernel-release-keys.gpg && \
+    xz -cd linux.tar.xz | gpgv --keyring /tmp/kernel-release-keys.gpg linux.tar.sign - && \
     tar -xJf linux.tar.xz && \
-    mv linux-${LINUX_VERSION} linux && \
-    rm linux.tar.xz
+    mv "linux-${LINUX_VERSION}" linux && \
+    rm -rf /tmp/kernel-keys /tmp/kernel-release-keys.gpg linux.tar.sign
 
-# Busybox — for /sbin/init, insmod, rmmod, cat in the demo initramfs.
 ARG BUSYBOX_VERSION=1.36.1
-ARG BUSYBOX_URL=https://busybox.net/downloads/busybox-${BUSYBOX_VERSION}.tar.bz2
-RUN wget -q "${BUSYBOX_URL}" -O busybox.tar.bz2 && \
+ARG BUSYBOX_SHA256=b8cc24c9574d809e7279c3be349795c5d5ceb6fdf19ca709f80cde50e47de314
+# Denis Vlasenko's full signing-key fingerprint (BusyBox 1.36.x signer).
+ARG BUSYBOX_RELEASE_FINGERPRINT=C9E9416F76E610DBD09D040F47B70C55ACC9965B
+RUN wget -q "https://busybox.net/downloads/busybox-${BUSYBOX_VERSION}.tar.bz2" \
+        -O busybox.tar.bz2 && \
+    wget -q "https://busybox.net/downloads/busybox-${BUSYBOX_VERSION}.tar.bz2.sig" \
+        -O busybox.tar.bz2.sig && \
+    wget -q "https://busybox.net/~vda/vda_pubkey.gpg" -O /tmp/busybox-key.gpg && \
+    echo "${BUSYBOX_SHA256}  busybox.tar.bz2" | sha256sum -c - && \
+    BUSYBOX_ACTUAL_FPR="$(gpg --batch --show-keys --with-colons \
+        /tmp/busybox-key.gpg | awk -F: '$1 == "fpr" {print $10; exit}')" && \
+    test "${BUSYBOX_ACTUAL_FPR}" = "${BUSYBOX_RELEASE_FINGERPRINT}" && \
+    install -d -m 700 /tmp/busybox-keys && \
+    gpg --batch --homedir /tmp/busybox-keys --import /tmp/busybox-key.gpg && \
+    gpg --batch --homedir /tmp/busybox-keys --export \
+        "${BUSYBOX_RELEASE_FINGERPRINT}" > /tmp/busybox-release-keyring.gpg && \
+    gpgv --keyring /tmp/busybox-release-keyring.gpg \
+        busybox.tar.bz2.sig busybox.tar.bz2 && \
     tar -xjf busybox.tar.bz2 && \
-    mv busybox-${BUSYBOX_VERSION} busybox && \
-    rm busybox.tar.bz2
+    mv "busybox-${BUSYBOX_VERSION}" busybox && \
+    rm -rf /tmp/busybox-keys /tmp/busybox-key.gpg \
+        /tmp/busybox-release-keyring.gpg busybox.tar.bz2 busybox.tar.bz2.sig \
+        linux.tar.xz
+
+RUN { \
+        echo "linux-6.6.30 sha256=${LINUX_SHA256}"; \
+        echo "linux-release-primary-fingerprint=${KERNEL_RELEASE_FINGERPRINT}"; \
+        echo "busybox-1.36.1 sha256=${BUSYBOX_SHA256}"; \
+        echo "busybox-release-primary-fingerprint=${BUSYBOX_RELEASE_FINGERPRINT}"; \
+    } > /opt/SUPPLY_CHAIN_VERIFIED
 
 WORKDIR /work

@@ -3,18 +3,22 @@
 [![CI](https://github.com/encrypted-execution/evasive-linux/actions/workflows/ci.yml/badge.svg)](https://github.com/encrypted-execution/evasive-linux/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-A Linux distribution whose **running kernel rearranges its own code in
-memory on a continuous schedule**. Every cycle, the layout in `.text`
-is different. Pointers an attacker captured a moment ago are turned
-into honey-traps: the instant control flow reaches one, the kernel
-refuses the call (`-EACCES`) and logs who made it. The stale code never
-runs.
+A Linux livepatch **research demo** for moving-target defense and
+honey-trapping superseded code. The current implementation performs one
+manually driven, **five-generation sequence**: five deterministic module
+placements of one replacement function, followed by explicit stale-pointer
+and unprotected-control tests. It has **no continuous scheduler, no random
+permutation engine, and no fresh per-cycle PRNG**. Continuous cadence,
+larger function coverage, and an actual seeded placement policy remain
+research questions, not implemented claims.
 
+Calls through a trapped stale entry are refused (`-EACCES`) without running
+the stale body. Probe handlers maintain an atomic hit count and bounded raw
+caller ring; reporting happens later through a safe status attribute.
 Sibling project to
-[encrypted-linux](https://github.com/encrypted-execution/encrypted-linux).
-Where encrypted-linux is a *build-time* scrambling Linux,
-evasive-linux adds the missing axis: **runtime motion**. The same
-image. A different `.text` every cycle.
+[encrypted-linux](https://github.com/encrypted-execution/encrypted-linux),
+which applies build-time contract diversification rather than this runtime
+livepatch experiment.
 
 ---
 
@@ -31,12 +35,14 @@ end-to-end on your machine:
 
 ```
 KASLR: ACTIVE (kernel base randomized at boot)
-evasive-linux HONEY-TRAP: superseded patch 02 hit at … (caller=attacker_thread+…) -- call BLOCKED, returning -EACCES
+[ATTACKER_TEST] phase=repeated calls=64 rejected=64 succeeded=0 other=0 done=1 … hit_delta=64
 attacker: call to … returned -13, stale code output: ''
+[TRAP_STATUS] name=lp_02 state=ready … hits=70 … sequence=70 caller=0x… cpu=…
 ```
 
-The stale pointer was caught, the attacker was named, and the call was
-refused: the superseded code never ran.
+The stale pointer was trapped, all repeated calls were refused, and the
+persistent counter proves actual probe execution. The superseded code never
+ran.
 
 The first build is ~10–15 minutes and ~5 GB of intermediate state
 (measured ~9 min on an Apple Silicon Mac via Docker Desktop's amd64
@@ -60,9 +66,9 @@ for the canonical form does not run.
 - [encrypted-linux](https://github.com/encrypted-execution/encrypted-linux)
   applies it at the ISA/ABI layer, at build time: seed-derived syscall
   numbers, calling convention and ELF OSABI.
-- This repository applies it to kernel code layout, at runtime:
-  continuous re-randomisation via livepatch, with honey traps on
-  superseded code.
+- This repository tests that idea on one kernel function across five
+  deterministic livepatch placements, with honey traps on superseded code;
+  continuous runtime re-randomisation is future work.
 
 Future work takes it to JavaScript: a Chrome fork in which every
 website or JavaScript container runs its own scrambled dialect, aimed
@@ -77,8 +83,8 @@ systems and ATMs.
 | Demo | What it proves | One-liner | ~Time |
 |---|---|---|---|
 | [01](#demo-01--single-livepatch) | A vanilla, self-compiled Linux kernel can be live-patched once and the patch can be cleanly reverted. | `make demo-01` | ~10 min |
-| [02](#demo-02--two-livepatches-at-distinct-addresses) | Two consecutive livepatches place their replacement functions at *different* kernel addresses — the precondition for continuous rerandomization. | `make demo-02` | ~10 min |
-| [03 + 03b](#demo-03--03b--continuous-rerandomization--honey-traps) | A kernel built with every randomization knob enabled streams five livepatch generations atomic-replacing each other, each one arming a `kprobe`-based honey-trap at its predecessor's now-superseded address. An attacker module deliberately invokes the first generation's stale pointer; the trap fires, logs the attacker as the caller, and blocks the call (`-EACCES`) so the stale code never executes. | `make demo-03` | ~15 min |
+| [02](#demo-02--two-livepatches-at-distinct-addresses) | Two consecutive livepatches place their replacement functions at *different* kernel addresses — one precondition for future continuous rerandomization. | `make demo-02` | ~10 min |
+| [03 + 03b](#demo-03--03b--five-generation-rerandomization--honey-traps) | A kernel with multiple randomization controls performs five deterministic livepatch placements. After upstream convergence, each successor arms a non-optimizable `kprobe` at its predecessor's entry. Concurrent legitimate readers, repeated stale calls returning `-EACCES`, unprotected execution, KASLR controls, and registration faults are all asserted. | `make demo-03` | ~15 min |
 
 ---
 
@@ -134,9 +140,9 @@ Expected output (abridged):
 
 ## Demo 02 — two livepatches at distinct addresses
 
-The foundational property continuous rerandomization requires: each
-consecutive livepatch places its replacement function at a *different*
-kernel virtual address. Two out-of-tree modules
+A property a future continuous implementation would require: each
+consecutive livepatch in this two-step demo places its replacement function
+at a *different* kernel virtual address. Two out-of-tree modules
 (`livepatches/lp1.c`, `livepatches/lp2.c`) each replace
 `cmdline_proc_show` and print their own function pointer via
 `pr_info`. lp2 loads with `.replace = true` (atomic-replace) so it
@@ -163,10 +169,10 @@ Expected output (abridged):
     -> DISTINCT addresses.
 ```
 
-## Demo 03 + 03b — continuous rerandomization + honey-traps
+## Demo 03 + 03b — five-generation rerandomization + honey-traps
 
-The full thesis. A kernel built with **every randomization knob
-enabled**:
+The current end-to-end demonstration. A kernel is built with the listed
+randomization controls enabled:
 
 - `RANDOMIZE_BASE` — kernel base KASLR
 - `RANDOMIZE_MEMORY` — direct-map / vmalloc / vmemmap base randomization
@@ -176,14 +182,16 @@ enabled**:
 - `SLAB_FREELIST_RANDOM`, `SHUFFLE_PAGE_ALLOCATOR` — allocator entropy
 - `RANDSTRUCT_FULL` — full GCC-plugin struct-layout randomization
 
-On top of it, five livepatch generations (`lp_01.ko` … `lp_05.ko`)
+On top of it, exactly five livepatch generations (`lp_01.ko` … `lp_05.ko`)
 generated from a template (`livepatches/lp_template.c`) atomic-replace
-each other in sequence. Each new generation arms a **kprobe-based
-honey-trap** at the previous generation's now-superseded function
-address. A final `attacker.ko` (kthread-isolated) deliberately invokes
-the very first generation's stale pointer — the trap fires, the
-call is diverted to return `-EACCES` instead of executing the
-superseded body, and the kernel logs the attacker as the caller.
+each other in one manually triggered sequence. Their addresses are the
+ordinary module allocator's deterministic placements for this artifact,
+not fresh PRNG-driven shuffles. Before committing a transition, each new
+generation registers its predecessor's **kprobe honey-trap disabled**. It
+waits for the upstream `post_patch` completion, then enables the trap.
+`attacker.ko` deliberately invokes the first generation's stale pointer in
+bounded workloads; protected calls return `-EACCES`, while identical
+unprotected calls execute the old body.
 
 ### The trap blocks, not just logs
 
@@ -194,19 +202,35 @@ log-only trap is an alarm that goes off after the attacker's code has
 already run. It also named the wrong caller: it reported the trapped
 function itself rather than whoever made the stale call.
 
-Now the kprobe handler on a superseded entry point does three things:
+The current generation/probe lifecycle is deliberately ordered:
 
-1. **Reads the real caller.** At function entry, the top of the stack
-   is the return address into whoever made the call, so the log line
-   names the attacker (`caller=attacker_thread+0x26/0x3f [attacker]`).
-2. **Blocks the call.** It points the saved instruction pointer at a
-   stub that returns `-EACCES` and tells kprobes not to single-step the
-   original instruction. The superseded body never executes, and the
-   caller gets an ordinary error code back instead of a crash.
-3. **Leaves legitimate traffic alone.** Legitimate callers are already
-   routed by ftrace to the current generation and never touch a
-   superseded address, so blocking costs them nothing. CI checks this
-   explicitly (see below).
+1. **Prevalidate before commit.** Register the predecessor-entry kprobe
+   with `KPROBE_FLAG_DISABLED`: Linux 6.6.30 preserves that flag and never
+   arms the registration, avoiding any rejection window on current code.
+   Registration errors fail before `klp_enable_patch()`. A real
+   invalid-address failure-injection boot proves that
+   the predecessor remains live and no successor patch was committed.
+2. **Wait for upstream convergence.** The livepatch object's `post_patch`
+   callback completes only from the upstream completed-transition path.
+   The module waits on that completion with timeout/failure health, and
+   only then enables the predecessor probe. Linux's global livepatch lock
+   rejects overlapping transitions; the demo also waits for each
+   generation's `state=ready` before loading another.
+3. **Block through an unoptimized probe.** A non-empty `post_handler`
+   prevents optimized kprobes, whose fanout ignores a pre-handler's IP
+   rewrite result. `optimized=1` and unexpected post-handler activity are
+   hard development-health failures. The unoptimized pre-handler changes
+   IP and returns one, so the stale body does not execute.
+4. **Report without unsafe handler I/O.** The handler performs no
+   `printk` or `%pS` symbolization. It increments a monotonic counter and
+   stores a raw return address in a bounded spinlock-protected ring.
+   `health`, `hit_count`, and `last_hit` in
+   `/sys/module/lp_02/parameters/` provide deferred CI-visible evidence.
+5. **Exercise concurrent legitimate traffic.** Four CPU-affined processes
+   repeatedly read `/proc/cmdline` across all transitions on a four-vCPU
+   QEMU boot. Any `-EACCES`, invalid output, or zero in-transition
+   observations fails the in-guest stress control. Final reads must reach
+   lp_05.
 
 Why block: the point of moving code is that a pointer the attacker
 learned earlier should be worthless. If the stale body can still run,
@@ -217,8 +241,16 @@ pointer worthless and still records the attempt.
 make demo-03
 ```
 
-Expected output (abridged, from a real run; addresses differ every
-boot because KASLR is in effect):
+### Preserved five-generation evidence (historical handler)
+
+The following abridged output is preserved from the actual verified run
+used to establish the five distinct placements (GitHub Actions run
+50683431365, referenced by the paper). It predates the lifecycle and atomic
+telemetry changes above: in particular, current runs use `health`/`last_hit`
+status instead of synchronous `HONEY-TRAP: superseded` messages. Addresses
+differ across KASLR boots. Treat the placement/control excerpt as historical
+evidence, and use the current CI artifact manifest below for reproduction of
+this revision.
 
 ```
 [ENV] Kernel layout entropy:
@@ -257,30 +289,34 @@ layout-attacker: read at ffffffff814322c0 FAILED (-14) -- hardcoded address is w
 [SUCCESS] userland workload: OK
 ```
 
-Those last lines are the thesis running end-to-end: code that the
-attacker remembered from a previous generation is no longer where the
-kernel routes anyone legitimate. When the attacker reaches for that
-stale address, the kernel refuses the call and logs the event with the
-attacker identified as the caller. **Every cycle leaves a tripwire, and
-the tripwire is also a locked door.**
+Those lines demonstrate the original end-to-end result: the replacement
+bodies have distinct placements, the stale call is refused in the protected
+run, and the same stale body executes in the unprotected control. Current
+CI additionally proves the transition lifecycle, repeated-hit counter,
+concurrent legitimate readers, and thread-joining unload behavior.
 
 ### How CI proves it (and proves the proof can fail)
 
-`scripts/assert-demo-03.sh` runs on every push and PR, against three
-boots of the same kernel and modules:
+`scripts/assert-demo-03.sh` runs on every push and PR against protected,
+unprotected, and failure-injection boots of the same artifacts:
 
 | Boot | Test | Must show |
 |---|---|---|
-| protected | **success** | all 5 generations load at distinct addresses, 4 traps armed, a legitimate `/proc/cmdline` reader still reaches the current generation, a userland workload gives correct output, no oops |
-| protected | **negative** | KASLR active; the stale-pointer call is trapped, attributed to `attacker_thread`, and returns `-13` with *no* output from the superseded code; a read at `linux_banner`'s System.map address (a hardcoded-layout attack) misses |
-| control: `nokaslr evasive_unprotected` | **control** | both injections *succeed*: the stale call runs the old code (`returned 0, stale code output: 'evasive-linux lp_01 …'`) and the hardcoded read returns `Linux version …`; the negative test must *fail* on this log |
+| protected | **success** | five placements; four converged/armed traps; optimized rejected and unoptimized accepted controls; four-vCPU legitimate in-transition reads with zero rejection; current-generation/userland correctness; bounded joinable unloads |
+| protected | **negative** | KASLR active; all 70 stale calls return `-EACCES` without stale output; exact per-phase atomic hit deltas and total 70; immediate/delayed/repeated unload; no synchronous probe logging; static-layout read misses |
+| control: `nokaslr evasive_unprotected` | **control** | the same stale workloads execute old output and static-layout read returns `Linux version …`; no trap counts; protected negative assertions must fail |
+| `evasive_fault` | **failure injection** | actual invalid kprobe registration fails before new-patch commit and preserves lp_01; injected post-convergence arm failure produces terminal non-ready health and no `GENERATION_READY` |
 
-The negative test is specifically a test of *blocking*. A trap that
-only logged would fail it, because the superseded body would run and
-`stale code output` would be non-empty, exactly as in the control boot.
-Further boots (up to 3 in total) check that KASLR put the kernel at a
-different base; the check fails only if every boot lands on the same
-base, so a chance collision does not fail CI but `nokaslr` does.
+Full QEMU jobs—not host static checks—provide SMP, stale-fault, and lifecycle
+runtime evidence. `attacker.ko` starts a parked kthread, takes its task
+reference before waking it, publishes a result completion, and holds the
+thread in loaded text behind a release completion. Exit waits for the result,
+releases and joins with `kthread_stop()`, then drops the reference. Its
+completion/`done` parameter and immediate, delayed, and 64-call repeated
+load/unload tests use no fixed sleeps. The negative test remains a test of *blocking*, not
+just logging: old output must be empty only in the protected run. Additional
+KASLR boots use bounded collision retry, and do not confuse boot KASLR with
+per-generation PRNG.
 Run the same checks locally after `make demo-03`:
 
 ```bash
@@ -290,7 +326,21 @@ bash scripts/assert-demo-03.sh negative build/qemu-03.log
 APPEND="console=ttyS0 panic=5 loglevel=7 no_hash_pointers nokaslr evasive_unprotected" \
   TIMEOUT=180 INITRD=build/rootfs-continuous.cpio.gz bash scripts/run-qemu.sh > build/qemu-03-control.log 2>&1
 bash scripts/assert-demo-03.sh control  build/qemu-03-control.log
+APPEND="console=ttyS0 panic=5 loglevel=7 no_hash_pointers evasive_fault" \
+  TIMEOUT=180 INITRD=build/rootfs-continuous.cpio.gz bash scripts/run-qemu.sh > build/qemu-03-fault.log 2>&1
+bash scripts/assert-demo-03.sh fault build/qemu-03-fault.log
 ```
+
+### Current artifacts and reproduction manifest
+
+Each CI build emits `artifact-manifest.txt`, `SHA256SUMS`,
+`upstream-sources.sha256`, and independent standalone/initramfs module hash
+records. The manifest records the exact Git commit, base-image digest,
+initramfs, boot/assert commands, effective config, and runtime-evidence
+limits. Both hash files must match or the build fails; the artifact bundles
+include logs, raw configs, System.map, modules, initramfs, and metadata.
+See [`provenance/reproduction-manifest.md`](provenance/reproduction-manifest.md)
+for the checked-in input/action/source pins and reproduction procedure.
 
 **Scope of the demo.** Each trap is a single kprobe on the superseded
 function's *entry*. It catches and blocks calls to a function's start.
@@ -309,7 +359,7 @@ last rerandomization cycle, or addresses taken from the published image
 
 | Attack | Defense | Protected result | Unprotected control |
 |---|---|---|---|
-| Call a function pointer captured before the last cycle | livepatch moved the code; honey-trap on the old entry **blocks** the call | `returned -13`, old code never runs, caller logged | `returned 0`, old code runs |
+| Call a function pointer captured before the last manual generation | livepatch moved the code; post-convergence honey-trap on the old entry **blocks** the call | `returned -13`, old code never runs, atomic count/raw caller ring updated | `returned 0`, old code runs |
 | Use a kernel address from the published image | KASLR (plus the other randomization knobs) | read faults (`-EFAULT`) | read returns `Linux version …` |
 
 **Not defended (yet):**
@@ -335,9 +385,11 @@ ftrace-based redirection at every function's `__fentry__` site, an
 transition, and a per-task consistency model that guarantees no
 thread is mid-execution in a function being swapped. This
 infrastructure was designed to ship CVE fixes without rebooting. It
-can also be used as a **moving-target transport** that replaces a
-function with itself — same semantics, different machine code,
-different memory address — on a loop.
+is evaluated here as a **moving-target transport** over five manual
+replacements: same observable semantics, different module placement.
+A genuine continuous loop needs a scheduler, replacement lifetime policy,
+and independently designed entropy/coverage policy; none is claimed by
+this finite demo.
 
 While the layout is moving, the dead bodies of the old functions
 remain mapped in `.text`. They are unreached by any legitimate caller
@@ -409,15 +461,22 @@ evasive-linux/
 ├── livepatches/
 │   ├── Makefile                     # obj-m += lp1 lp2 lp_01..05 attacker
 │   ├── lp1.c, lp2.c                 # demo 02 — two named replacements
-│   ├── lp_template.c                # demo 03 — @NN@/@MSG@-templated source
-│   ├── attacker.c                   # demo 03b — stale-pointer dispatcher; reports what the call returned
-│   └── layout_attacker.c            # negative test — reads a hardcoded (System.map) kernel address
+│   ├── lp_template.c                # demo 03 — converged lifecycle + atomic hit telemetry
+│   ├── evasive_lifecycle.h          # exact policy shared with host unit test
+│   ├── attacker.c                   # bounded joinable stale-call dispatcher
+│   └── layout_attacker.c            # negative test — reads a hardcoded address
+├── provenance/                      # source/API hashes + reproduction instructions
+├── tests/                           # executed state/workflow/source controls
 ├── scripts/
-│   ├── build-livepatch-demo.sh      # demo 01 orchestrator
-│   ├── build-double-livepatch-demo.sh   # demo 02
-│   ├── build-continuous-demo.sh     # demo 03 (kernel + 5 patches + attacker)
-│   ├── run-qemu.sh                  # boot helper; env: KERNEL, INITRD, APPEND, TIMEOUT, MEM
-│   └── assert-demo-03.sh            # success / negative / control assertions used by CI
+│   ├── build-livepatch-demo.sh      # demo 01 orchestrator (exact revert)
+│   ├── build-double-livepatch-demo.sh # demo 02
+│   ├── build-continuous-demo.sh     # finite demo-03 build (historical filename)
+│   ├── demo-0*-init.sh              # actual initramfs scripts, not unexecuted templates
+│   ├── run-qemu.sh                  # env: KERNEL, INITRD, APPEND, TIMEOUT, MEM, SMP
+│   ├── assert-demo-01.sh / assert-demo-03.sh # positive + negative assertions
+│   ├── check-kernel-api.sh          # byte-pinned Linux 6.6.30 semantics
+│   ├── run-static-tests.sh / ci-shellcheck.sh # feasible host lanes
+│   └── write-artifact-manifest.sh   # raw hashes + per-commit reproduction data
 └── research/
     ├── 00-linux-livepatch-internals.md
     ├── 01-continuous-rerandomization-prior-art.md
@@ -432,10 +491,10 @@ evasive-linux/
 |---|---|---|
 | When | Build time | Runtime |
 | Granularity | Every contract (syscall, ABI, errno, /proc, EI_OSABI, struct) | Function code layout |
-| Cardinality | Per-build (one dialect per image) | Per-cycle (many layouts per boot) |
-| Defense | Stale tooling can't compile or run | Calls through stale function pointers are trapped and refused (`-EACCES`); published addresses are wrong (KASLR) |
-| Telemetry | None (silent rejection) | Yes (every blocked call is logged with its caller) |
-| Seed source | `./seed` file (HMAC-SHA256 labels) | Kernel PRNG per cycle, optionally chained to the encrypted-linux master seed |
+| Current implementation scope | Per-build (one dialect per image) | One manually triggered five-generation function-placement demo |
+| Defense | Stale tooling can't compile or run | Entry calls through trapped stale pointers are refused (`-EACCES`); published addresses can be defeated by boot KASLR |
+| Telemetry | None (silent rejection) | Atomic hit count + bounded raw caller ring via safe status reads |
+| Runtime seed/schedule | `./seed` file (HMAC-SHA256 labels) | None currently: deterministic module placements; continuous seed/schedule policy is future work |
 
 Both projects share the
 [Encrypted Execution](https://www.encrypted-execution.com) thesis:

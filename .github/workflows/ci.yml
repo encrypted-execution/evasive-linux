@@ -14,175 +14,146 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # ──────────────────────────────────────────────────────────────────
-  # Demo 01 — single livepatch end-to-end.
-  # ──────────────────────────────────────────────────────────────────
   demo-01:
-    name: Demo 01 — single livepatch
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    name: Demo 01 — exact revert and completed unload
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v7
-
-      - name: Install QEMU + coreutils
+      # Official actions/checkout v7 tag, resolved 2026-12-26.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # Official actions/checkout v7 tag, resolved 2026-12-26
+      - name: Install QEMU + download/hash tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y qemu-system-x86 coreutils
-
+          sudo apt-get install -y qemu-system-x86 coreutils curl ca-certificates xz-utils
+      # Official docker/setup-buildx-action v4 tag, resolved 2026-12-26.
       - name: Set up Docker buildx
-        uses: docker/setup-buildx-action@v4
-
-      - name: Build evasive-linux-kbuild image
-        run: |
-          docker buildx build --load \
-              -t evasive-linux-kbuild \
-              -f docker/Dockerfile.kbuild .
-
-      - name: Build demo 01 (kernel + in-tree livepatch sample + initramfs)
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # Official docker/setup-buildx-action v4 tag, resolved 2026-12-26
+      - name: Build verified-source demo 01
         run: bash scripts/build-livepatch-demo.sh
-
-      - name: Boot demo 01 in QEMU and assert success
+      - name: Boot and assert exact baseline/final equality
         run: |
           set -o pipefail
-          bash scripts/run-qemu.sh 2>&1 | tee build/qemu-01.log
-          grep -q "this has been live patched" build/qemu-01.log \
-              || (echo "FAIL: livepatch did not change /proc/cmdline"; tail -40 build/qemu-01.log; exit 1)
-          grep -q "Reverted /proc/cmdline" build/qemu-01.log \
-              || (echo "FAIL: revert step missing"; tail -40 build/qemu-01.log; exit 1)
-          echo "Demo 01: PASS"
-
-      - name: Upload artifacts
+          TIMEOUT=180 bash scripts/run-qemu.sh 2>&1 | tee build/qemu-01.log
+          bash scripts/assert-demo-01.sh build/qemu-01.log
+      # Official actions/upload-artifact v7 tag, resolved 2026-12-26.
+      - name: Upload demo 01 evidence and reproduction manifest
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # Official actions/upload-artifact v7 tag, resolved 2026-12-26
         with:
           name: demo-01
           path: |
             build/bzImage
             build/livepatch-sample.ko
             build/rootfs.cpio.gz
+            build/busybox
+            build/System.map
+            build/demo-01.config
             build/qemu-01.log
-          retention-days: 7
+            build/artifact-manifest.txt
+            build/SHA256SUMS
+            build/upstream-sources.sha256
+            build/standalone-modules.sha256
+            build/initramfs-modules.sha256
+          retention-days: 14
 
-  # ──────────────────────────────────────────────────────────────────
-  # Demo 02 — two livepatches, distinct addresses.
-  # ──────────────────────────────────────────────────────────────────
   demo-02:
-    name: Demo 02 — two livepatches at distinct addresses
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    name: Demo 02 — distinct placements and transition-aware cleanup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v7
-
-      - name: Install QEMU + coreutils
+      # Official actions/checkout v7 tag, resolved 2026-12-26.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # Official actions/checkout v7 tag, resolved 2026-12-26
+      - name: Install QEMU + download/hash tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y qemu-system-x86 coreutils
-
+          sudo apt-get install -y qemu-system-x86 coreutils curl ca-certificates xz-utils
+      # Official docker/setup-buildx-action v4 tag, resolved 2026-12-26.
       - name: Set up Docker buildx
-        uses: docker/setup-buildx-action@v4
-
-      - name: Build evasive-linux-kbuild image
-        run: |
-          docker buildx build --load \
-              -t evasive-linux-kbuild \
-              -f docker/Dockerfile.kbuild .
-
-      - name: Build demo 02 (kernel + lp1.ko + lp2.ko + initramfs)
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # Official docker/setup-buildx-action v4 tag, resolved 2026-12-26
+      - name: Build verified-source demo 02
         run: bash scripts/build-double-livepatch-demo.sh
-
-      - name: Boot demo 02 and assert distinct addresses
+      - name: Boot and assert distinct addresses and exact cleanup
         run: |
           set -o pipefail
-          INITRD=build/rootfs-double.cpio.gz bash scripts/run-qemu.sh 2>&1 | tee build/qemu-02.log
-          grep -q "DISTINCT addresses" build/qemu-02.log \
-              || (echo "FAIL: two livepatches did not land at distinct addresses"; tail -40 build/qemu-02.log; exit 1)
-          # Sanity-check the addresses themselves are present and different.
+          TIMEOUT=180 INITRD=build/rootfs-double.cpio.gz \
+              bash scripts/run-qemu.sh 2>&1 | tee build/qemu-02.log
+          grep -q "DISTINCT addresses" build/qemu-02.log
+          grep -q "baseline_restored=exact" build/qemu-02.log
           LP1=$(grep "evasive-linux lp1: new_func" build/qemu-02.log | awk '{print $NF}' | tail -1)
           LP2=$(grep "evasive-linux lp2: new_func" build/qemu-02.log | awk '{print $NF}' | tail -1)
-          test -n "${LP1}" -a -n "${LP2}" -a "${LP1}" != "${LP2}" \
-              || (echo "FAIL: lp1=${LP1} lp2=${LP2}"; exit 1)
-          echo "Demo 02: PASS (lp1=${LP1} lp2=${LP2})"
-
-      - name: Upload artifacts
+          test -n "${LP1}" && test -n "${LP2}" && test "${LP1}" != "${LP2}"
+          ! grep -Eq "\[DEMO02\] FAIL|checks failed|BUG: |Oops:" build/qemu-02.log
+      # Official actions/upload-artifact v7 tag, resolved 2026-12-26.
+      - name: Upload demo 02 evidence and reproduction manifest
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # Official actions/upload-artifact v7 tag, resolved 2026-12-26
         with:
           name: demo-02
           path: |
             build/bzImage
             build/lp1.ko
             build/lp2.ko
+            build/attacker.ko
+            build/layout_attacker.ko
             build/rootfs-double.cpio.gz
+            build/busybox
+            build/System.map
+            build/demo-02.config
             build/qemu-02.log
-          retention-days: 7
+            build/artifact-manifest.txt
+            build/SHA256SUMS
+            build/upstream-sources.sha256
+            build/standalone-modules.sha256
+            build/initramfs-modules.sha256
+          retention-days: 14
 
-  # ──────────────────────────────────────────────────────────────────
-  # Demo 03 + 03b — continuous rerandomization + honey-traps.
-  # ──────────────────────────────────────────────────────────────────
   demo-03:
-    name: Demo 03 — continuous rerand + honey-trap fire
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
+    name: Demo 03 — lifecycle, SMP stress, stale-call and failure controls
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
     steps:
-      - uses: actions/checkout@v7
-
-      - name: Install QEMU + coreutils
+      # Official actions/checkout v7 tag, resolved 2026-12-26.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # Official actions/checkout v7 tag, resolved 2026-12-26
+      - name: Install QEMU + download/hash tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y qemu-system-x86 coreutils
-
+          sudo apt-get install -y qemu-system-x86 coreutils curl ca-certificates xz-utils
+      # Official docker/setup-buildx-action v4 tag, resolved 2026-12-26.
       - name: Set up Docker buildx
-        uses: docker/setup-buildx-action@v4
-
-      - name: Build evasive-linux-kbuild image (+gcc-13-plugin-dev)
-        run: |
-          docker buildx build --load \
-              -t evasive-linux-kbuild \
-              -f docker/Dockerfile.kbuild .
-
-      - name: Build demo 03 (kernel + all randomization + 5 generations + attacker)
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # Official docker/setup-buildx-action v4 tag, resolved 2026-12-26
+      - name: Build verified-source demo 03
         run: bash scripts/build-continuous-demo.sh
-
-      - name: Boot demo 03 (protected)
+      - name: Boot protected demo on four vCPUs
         run: |
           set -o pipefail
-          TIMEOUT=180 INITRD=build/rootfs-continuous.cpio.gz \
+          TIMEOUT=240 SMP=4 INITRD=build/rootfs-continuous.cpio.gz \
               bash scripts/run-qemu.sh 2>&1 | tee build/qemu-03.log
-
-      # SUCCESS test: the protected system boots, every generation loads,
-      # legitimate callers reach the current code, userland works.
-      - name: Success test (protected system works as expected)
+      - name: Success control (current generation stays legitimate)
         run: bash scripts/assert-demo-03.sh success build/qemu-03.log
-
-      # NEGATIVE test: on the protected system both injections fail —
-      # the stale-pointer call is blocked (-EACCES, superseded code never
-      # runs) and the hardcoded-address (System.map) read misses.
-      - name: Negative test (protected system stops injection)
+      - name: Negative control (stale calls trap and return -EACCES)
         run: bash scripts/assert-demo-03.sh negative build/qemu-03.log
-
-      # CONTROL: same kernel + modules booted with protection off
-      # (nokaslr, no honey-traps). Both injections must SUCCEED here and
-      # the negative test must FAIL on this log — proof that the negative
-      # test is capable of failing.
-      - name: Control (unprotected boot — injections must succeed)
+      - name: Unprotected control (stale body and static-address read execute)
         run: |
           set -o pipefail
-          TIMEOUT=180 INITRD=build/rootfs-continuous.cpio.gz \
+          TIMEOUT=240 SMP=4 INITRD=build/rootfs-continuous.cpio.gz \
           APPEND="console=ttyS0 panic=5 loglevel=7 no_hash_pointers nokaslr evasive_unprotected" \
               bash scripts/run-qemu.sh 2>&1 | tee build/qemu-03-control.log
           bash scripts/assert-demo-03.sh control build/qemu-03-control.log
-
-      # Boot again (up to 3 boots total) until the kernel base differs.
-      # Fails only if every boot lands on the same _text, so a 1-in-~500
-      # same-slot collision can't flake CI but nokaslr still fails.
-      - name: Boot demo 03 again and assert KASLR re-randomized the base
+      - name: Real registration and arm-failure injection controls
         run: |
-          TIMEOUT=180 INITRD=build/rootfs-continuous.cpio.gz \
+          set -o pipefail
+          TIMEOUT=180 SMP=4 INITRD=build/rootfs-continuous.cpio.gz \
+          APPEND="console=ttyS0 panic=5 loglevel=7 no_hash_pointers evasive_fault" \
+              bash scripts/run-qemu.sh 2>&1 | tee build/qemu-03-fault.log
+          bash scripts/assert-demo-03.sh fault build/qemu-03-fault.log
+      - name: KASLR changes across boots (bounded collision retry)
+        run: |
+          TIMEOUT=240 SMP=4 INITRD=build/rootfs-continuous.cpio.gz \
               bash scripts/check-kaslr-boots.sh build/qemu-03.log 3
-
-      - name: Upload artifacts
+      # Official actions/upload-artifact v7 tag, resolved 2026-12-26.
+      - name: Upload demo 03 controls and reproduction evidence
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # Official actions/upload-artifact v7 tag, resolved 2026-12-26
         with:
           name: demo-03
           path: |
@@ -191,51 +162,35 @@ jobs:
             build/attacker.ko
             build/layout_attacker.ko
             build/rootfs-continuous.cpio.gz
+            build/busybox
+            build/System.map
+            build/linux_banner.static
+            build/continuous.config
             build/qemu-03.log
             build/qemu-03-control.log
+            build/qemu-03-fault.log
             build/qemu-03-boot*.log
-          retention-days: 7
+            build/artifact-manifest.txt
+            build/SHA256SUMS
+            build/upstream-sources.sha256
+            build/standalone-modules.sha256
+            build/initramfs-modules.sha256
+          retention-days: 14
 
-  # ──────────────────────────────────────────────────────────────────
-  # Repository hygiene — fast lane.
-  # ──────────────────────────────────────────────────────────────────
   hygiene:
-    name: Repo hygiene (shell + docs)
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+    name: Static decisions, shell safety, and repository paths
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
-
-      - name: shellcheck on scripts/
+      # Official actions/checkout v7 tag, resolved 2026-12-26.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # Official actions/checkout v7 tag, resolved 2026-12-26
+      - name: Install static-test dependencies
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y shellcheck
-          # Allow exit-on-error in scripts; lint with default warnings.
-          # SC2086 (word splitting on $PARAM_ARG) is intentional, exclude.
-          shellcheck -e SC2086 scripts/*.sh
-
-      - name: Validate all required research dossiers exist
-        run: |
-          test -f research/00-linux-livepatch-internals.md
-          test -f research/01-continuous-rerandomization-prior-art.md
-          test -f research/02-honeytrap-old-code-prior-art.md
-          echo "Research dossiers present."
-
-      - name: Validate kernel config fragments referenced from scripts exist
-        run: |
-          test -f kernel/livepatch.config
-          test -f kernel/randomize.config
-          echo "Config fragments present."
-
-      - name: Validate livepatch source files compile-readily
-        run: |
-          test -f livepatches/lp_template.c
-          test -f livepatches/lp1.c
-          test -f livepatches/lp2.c
-          test -f livepatches/attacker.c
-          test -f livepatches/layout_attacker.c
-          test -f livepatches/Makefile
-          # The template must contain the @NN@ and @MSG@ placeholders.
-          grep -q "@NN@" livepatches/lp_template.c
-          grep -q "@MSG@" livepatches/lp_template.c
-          echo "Livepatch sources present."
+          sudo apt-get install -y build-essential python3 curl ca-certificates xz-utils
+      - name: Execute mock lifecycle controls and negative assertion tests
+        run: bash scripts/run-static-tests.sh
+      - name: ShellCheck (pinned v0.11.0, verified SHA-256)
+        run: bash scripts/ci-shellcheck.sh
+      - name: Validate pinned 6.6.30 API source assumptions
+        run: bash scripts/check-kernel-api.sh

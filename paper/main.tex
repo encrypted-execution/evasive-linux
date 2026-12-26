@@ -579,13 +579,18 @@ job. Anyone can verify the result with one command:
 \section{Evaluation}
 \label{sec:eval}
 
-We make claims about \emph{feasibility}, \emph{behavioral
-correctness}, and a first microbenchmark of the per-generation
-cycle cost (\S\ref{sec:microbench}). The microbenchmark runs under
-emulation on an idle minimal kernel, so it bounds the mechanism's
-floor rather than predicting production cadence; whether the floor
-survives a production task population is open question 1
-(\S\ref{sec:limitations}).
+We evaluate \emph{feasibility} and \emph{behavioral correctness}, and
+also report an external historical microbenchmark record of
+per-generation cycle cost (\S\ref{sec:microbench}). That timing record
+and the coverage count below are \textbf{non-reproduced in this
+repository}: their instrumented variant, scripts, and raw data are not
+present, and CI does not regenerate them. They are not CI evidence or
+output of the current five-generation pipeline. The timing experiment
+used emulation and an idle minimal kernel, so even as an external record
+it does not predict production cadence; whether it survives a production
+task population is open question 1 (\S\ref{sec:limitations}). Current
+QEMU evidence is limited to the behavioral tests and raw artifact/log
+manifest described in \texttt{provenance/reproduction-manifest.md}.
 
 \subsection{Five Distinct Placements}
 
@@ -762,7 +767,11 @@ livepatch transition timed here.
 
 \subsection{Coverage Upper Bound}
 
-Section~\ref{sec:limitations} hypothesizes 60--80\% of
+\paragraph{Reproduction status.} Like the timing table above, the symbol
+counts in this subsection are an \textbf{external, non-reproduced
+historical measurement}, not a CI result. This checkout contains neither
+the raw symbol-count dataset nor the measurement script; the current QEMU
+jobs assert behavior only. Section~\ref{sec:limitations} hypothesizes 60--80\% of
 \texttt{vmlinux} is re-randomizable by function count. As a first
 measurement, we counted symbols in the built kernel: 15{,}033 text
 symbols, of which 10{,}769 have an ftrace \texttt{mcount} site

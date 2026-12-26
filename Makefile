@@ -8,7 +8,7 @@
 .PHONY: help demo-01 demo-02 demo-03 \
         build-01 build-02 build-03 \
         boot-01 boot-02 boot-03 \
-        clean distclean
+        test kernel-api-check clean distclean
 
 help:
 	@echo "evasive-linux — make targets"
@@ -16,7 +16,7 @@ help:
 	@echo "  Build + boot (recommended):"
 	@echo "    make demo-01      Single livepatch end-to-end"
 	@echo "    make demo-02      Two livepatches, distinct addresses"
-	@echo "    make demo-03      Continuous rerand + honey-traps (full thesis)"
+	@echo "    make demo-03      Five deterministic placements + honey-traps"
 	@echo ""
 	@echo "  Build only:"
 	@echo "    make build-01     Build kernel + sample livepatch + initramfs"
@@ -27,6 +27,10 @@ help:
 	@echo "    make boot-01      Boot demo 01 in QEMU"
 	@echo "    make boot-02      Boot demo 02 in QEMU"
 	@echo "    make boot-03      Boot demo 03 in QEMU"
+	@echo ""
+	@echo "  Host checks:"
+	@echo "    make test         Static lifecycle, workflow, and assertion controls"
+	@echo "    make kernel-api-check  Verify byte-pinned Linux 6.6.30 API semantics"
 	@echo ""
 	@echo "  Housekeeping:"
 	@echo "    make clean        Remove build/ outputs and log files"
@@ -52,7 +56,13 @@ boot-02:
 	INITRD=build/rootfs-double.cpio.gz bash scripts/run-qemu.sh
 
 boot-03:
-	TIMEOUT=180 INITRD=build/rootfs-continuous.cpio.gz bash scripts/run-qemu.sh
+	TIMEOUT=240 SMP=4 INITRD=build/rootfs-continuous.cpio.gz bash scripts/run-qemu.sh
+
+test:
+	bash scripts/run-static-tests.sh
+
+kernel-api-check:
+	bash scripts/check-kernel-api.sh
 
 clean:
 	rm -rf build/ tmp-*.sh *.log livepatches/lp_0?.c
