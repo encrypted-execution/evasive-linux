@@ -1,30 +1,26 @@
 #!/usr/bin/env bash
-#
-# scripts/assert-demo-03.sh — CI assertions for demo 03, usable locally.
-#
-#   assert-demo-03.sh success  LOG   protected system works as expected
-#   assert-demo-03.sh negative LOG   protected system stops both injections
-#   assert-demo-03.sh control  LOG   unprotected control boot: both
-#                                    injections must SUCCEED (proves the
-#                                    negative test is able to fail)
-#
-# License: Apache-2.0
+# CI assertions for protected, control, and failure-injection demo-03 logs.
 
 set -euo pipefail
-MODE="${1:?mode: success|negative|control}"
+MODE="${1:?mode: success|negative|control|fault}"
 LOG="${2:?log file}"
 FAILS=0
 
-need() {  # need "<description>" <grep -E pattern>
+need()
+{
     if grep -Eq -- "$2" "${LOG}"; then
         echo "  ok    $1"
     else
-        echo "  FAIL  $1   (no match for: $2)"; FAILS=$((FAILS + 1))
+        echo "  FAIL  $1   (no match for: $2)"
+        FAILS=$((FAILS + 1))
     fi
 }
-forbid() {  # forbid "<description>" <grep -E pattern>
+
+forbid()
+{
     if grep -Eq -- "$2" "${LOG}"; then
-        echo "  FAIL  $1   (found: $(grep -E -m1 -- "$2" "${LOG}"))"; FAILS=$((FAILS + 1))
+        echo "  FAIL  $1   (found: $(grep -E -m1 -- "$2" "${LOG}"))"
+        FAILS=$((FAILS + 1))
     else
         echo "  ok    $1"
     fi
@@ -33,52 +29,92 @@ forbid() {  # forbid "<description>" <grep -E pattern>
 case "${MODE}" in
 success)
     echo "SUCCESS test (protected system works): ${LOG}"
-    need "booted in protected mode" "\[MODE\] protected"
+    need "protected boot" "\[MODE\] protected"
+    need "all four vCPUs online" "\[ENV\] online CPUs: 0-3"
     for nn in 01 02 03 04 05; do
-        need "lp_${nn} loaded and announced placement" "evasive-linux lp_${nn}: new_func at"
+        need "lp_${nn} announces its placement" "evasive-linux lp_${nn}: new_func at"
+        need "lp_${nn} converged and healthy" "\[Gen ${nn}\] health .*state=ready.*transition_complete=1.*timed_out=0.*optimized=0"
     done
     for nn in 02 03 04 05; do
-        need "lp_${nn} armed its honey-trap" "evasive-linux lp_${nn}: HONEY-TRAP armed at"
+        need "lp_${nn} trap armed" "evasive-linux lp_${nn}: HONEY-TRAP armed at"
     done
     N=$(grep -o "evasive-linux lp_0[1-5]: new_func at [0-9a-f]*" "${LOG}" \
-          | awk '{print $NF}' | sort -u | wc -l | tr -d ' ')
-    if [ "${N}" -eq 5 ]; then echo "  ok    5 pairwise-distinct placements"
-    else echo "  FAIL  expected 5 distinct placements, got ${N}"; FAILS=$((FAILS + 1)); fi
-    need "legit caller reaches the current generation (lp_05)" "\[SUCCESS\] legit caller reaches current generation: OK"
+        | awk '{print $NF}' | sort -u | wc -l | tr -d ' ')
+    if [ "${N}" -eq 5 ]; then
+        echo "  ok    five deterministic, pairwise-distinct placements"
+    else
+        echo "  FAIL  expected five distinct placements, got ${N}"
+        FAILS=$((FAILS + 1))
+    fi
+    need "optimized mock rejected/unoptimized accepted" "probe-health controls optimized=reject unoptimized=accept"
+    need "SMP readers spanned live transitions without rejection" "\[STRESS\] multi-vCPU legitimate in-transition calls: OK calls=[1-9][0-9]* transition_observations=[1-9][0-9]* rejected=0"
+    need "legitimate reader reaches lp_05" "\[SUCCESS\] legit caller reaches current generation: OK"
     need "userland workload correct" "\[SUCCESS\] userland workload: OK"
+    need "unload only after completed disable" "\[CLEANUP\] lp_05 transition=complete"
+    need "all module unloads complete" "\[CLEANUP\] unload=complete"
+    need "all in-guest controls passed" "\[DEMO03\] all in-guest assertions: PASS"
     need "demo ran to completion" "Demo complete"
-    forbid "no kernel oops" "BUG: |Oops:"
+    forbid "no optimized-probe health failure" "state=optimized-probe"
+    forbid "no kernel fault" "BUG: |Oops:|KASAN:|KCSAN:"
     ;;
 negative)
-    echo "NEGATIVE test (protected system stops injection): ${LOG}"
-    need "KASLR in effect at runtime" "KASLR: ACTIVE"
-    need "honey-trap fired on stale pointer" "HONEY-TRAP: superseded patch 02 hit at .*caller=attacker_thread"
-    need "stale call returned -EACCES with no stale output" "attacker: call to [0-9a-f]+ returned -13, stale code output: ''"
-    need "verdict: stale-pointer injection BLOCKED" "\[NEGATIVE\] stale-pointer injection: BLOCKED"
-    forbid "superseded code did not run" "stale code output: 'evasive-linux"
-    need "verdict: hardcoded-layout read DEFEATED" "\[NEGATIVE\] hardcoded-layout read: DEFEATED"
-    forbid "kernel memory not readable at published address" "layout-attacker: read at .* OK: 'Linux version"
-    forbid "no kernel oops" "BUG: |Oops:"
+    echo "NEGATIVE test (protected system stops injections): ${LOG}"
+    need "KASLR in effect" "KASLR: ACTIVE"
+    for phase in single immediate-unload delayed-unload repeated; do
+        need "${phase} ran with an exact persistent hit delta" "\[ATTACKER_TEST\] phase=${phase} .*hit_delta="
+    done
+    need "single stale call returned -EACCES with no stale output" "attacker: call to [0-9a-f]+ returned -13, stale code output: ''"
+    need "64 repeated stale calls all blocked" "\[ATTACKER_TEST\] phase=repeated calls=64 rejected=64 succeeded=0 other=0 done=1 .*hit_delta=64"
+    need "four delayed-unload calls all blocked" "\[ATTACKER_TEST\] phase=delayed-unload calls=4 rejected=4 succeeded=0 other=0 done=1 .*hit_delta=4"
+    need "hit counter survived every repeated hit" "\[TRAP_STATUS\].*state=ready.*hits=70.*unexpected_post_hits=0.*sequence=70 caller=0x[0-9a-f]+"
+    need "stale-call verdict is blocked" "\[NEGATIVE\] stale-pointer injection: BLOCKED"
+    need "hardcoded-layout read defeated" "\[NEGATIVE\] hardcoded-layout read: DEFEATED"
+    forbid "no stale body output in protected mode" "stale code output: 'evasive-linux"
+    forbid "no published-address banner leak" "layout-attacker: read at .* OK: 'Linux version"
+    forbid "no synchronous symbolizing hit logs" "HONEY-TRAP: superseded"
+    forbid "no health failure" "HEALTH FAILED|state=arm-failed|state=transition-timeout"
+    forbid "no kernel fault" "BUG: |Oops:|KASAN:|KCSAN:"
     ;;
 control)
-    echo "CONTROL (unprotected boot; injections must succeed): ${LOG}"
-    need "booted in unprotected control mode" "\[MODE\] UNPROTECTED"
-    need "KASLR off in control" "KASLR: NOT IN EFFECT"
-    need "stale call executed superseded code" "attacker: call to [0-9a-f]+ returned 0, stale code output: 'evasive-linux lp_01"
-    need "verdict: stale-pointer injection SUCCEEDED" "\[NEGATIVE\] stale-pointer injection: SUCCEEDED"
-    need "hardcoded-address read hit linux_banner" "layout-attacker: read at .* OK: 'Linux version"
-    need "verdict: hardcoded-layout read SUCCEEDED" "\[NEGATIVE\] hardcoded-layout read: SUCCEEDED"
-    # And the negative test itself must reject this log.
+    echo "CONTROL (unprotected; both injections must succeed): ${LOG}"
+    need "unprotected control boot" "\[MODE\] UNPROTECTED"
+    need "all four control vCPUs online" "\[ENV\] online CPUs: 0-3"
+    need "KASLR off" "KASLR: NOT IN EFFECT"
+    need "SMP control readers also succeed" "\[STRESS\].*rejected=0"
+    need "stale body executes in control" "attacker: call to [0-9a-f]+ returned 0, stale code output: 'evasive-linux lp_01"
+    need "64 repeated stale-body calls succeed" "\[ATTACKER_TEST\] phase=repeated calls=64 rejected=0 succeeded=64 other=0 done=1 .*hit_delta=0"
+    need "no trap hits accumulated in control" "\[TRAP_STATUS\].*hits=0.*sequence=0 caller=0x(\(nil\)|0{16})"
+    need "hardcoded read sees Linux banner" "layout-attacker: read at .* OK: 'Linux version"
+    need "both control verdicts are positive" "\[NEGATIVE\] hardcoded-layout read: SUCCEEDED"
+    forbid "no protected trap arm in control" "HONEY-TRAP armed at"
     if bash "$0" negative "${LOG}" >/dev/null 2>&1; then
-        echo "  FAIL  negative test PASSED on the unprotected boot (it cannot fail)"; FAILS=$((FAILS + 1))
+        echo "  FAIL  negative test PASSED on the unprotected control"
+        FAILS=$((FAILS + 1))
     else
-        echo "  ok    negative test correctly FAILS on the unprotected boot"
+        echo "  ok    protected negative assertions correctly FAIL on control"
     fi
     ;;
-*) echo "unknown mode ${MODE}" >&2; exit 2 ;;
+fault)
+    echo "REGISTRATION/ARM FAILURE controls: ${LOG}"
+    need "real invalid registration rejected" "\[FAULT\] invalid registration rejected before livepatch commit"
+    need "failed prevalidation left no new patch" "\[FAULT\] registration failure left no lp_02 livepatch/module"
+    need "previous generation preserved before commit" "\[FAULT\] previous generation preserved after registration failure"
+    need "post-convergence arm failure is terminal" "\[FAULT\] post-convergence arm failure is terminal and not GENERATION_READY"
+    need "unhealthy replacement is not apparently operational" "\[FAULT\] unhealthy committed replacement refuses legitimate output"
+    need "disable completed before fault cleanup" "\[CLEANUP\] lp_02 transition=complete"
+    need "both fault-injection controls passed" "\[FAULT\] registration-failure and arm-health controls: PASS"
+    forbid "no injected arm false readiness" "evasive-linux lp_02: transition complete; GENERATION_READY"
+    forbid "no unexpected in-guest fault failure" "\[FAIL\]|\[FAULT\].*: FAIL"
+    forbid "no kernel fault" "BUG: |Oops:|KASAN:|KCSAN:"
+    ;;
+*)
+    echo "unknown mode ${MODE}" >&2
+    exit 2
+    ;;
 esac
 
 if [ "${FAILS}" -ne 0 ]; then
-    echo "${MODE}: FAIL (${FAILS} check(s))"; exit 1
+    echo "${MODE}: FAIL (${FAILS} check(s))"
+    exit 1
 fi
 echo "${MODE}: PASS"

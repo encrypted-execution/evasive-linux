@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# Record exact source/reproduction inputs and hashes for every CI artifact set.
+
+set -euo pipefail
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "${REPO_ROOT}"
+MODE="${1:?artifact mode: demo-01|demo-02|continuous}"
+case "${MODE}" in
+    demo-01)
+        INITRD=build/rootfs.cpio.gz
+        BUILD="bash scripts/build-livepatch-demo.sh"
+        BOOT="bash scripts/run-qemu.sh"
+        ASSERT="bash scripts/assert-demo-01.sh build/qemu-01.log"
+        ;;
+    demo-02)
+        INITRD=build/rootfs-double.cpio.gz
+        BUILD="bash scripts/build-double-livepatch-demo.sh"
+        BOOT="INITRD=${INITRD} bash scripts/run-qemu.sh"
+        ASSERT="DISTINCT addresses + baseline_restored=exact in build/qemu-02.log"
+        ;;
+    continuous)
+        INITRD=build/rootfs-continuous.cpio.gz
+        BUILD="bash scripts/build-continuous-demo.sh"
+        BOOT="TIMEOUT=240 INITRD=${INITRD} bash scripts/run-qemu.sh"
+        ASSERT="bash scripts/assert-demo-03.sh success build/qemu-03.log && bash scripts/assert-demo-03.sh negative build/qemu-03.log"
+        ;;
+    *)
+        echo "unknown artifact mode: ${MODE}" >&2
+        exit 2
+        ;;
+esac
+
+[ -f "${INITRD}" ] || { echo "missing ${INITRD}" >&2; exit 1; }
+COMMIT=$(git rev-parse HEAD)
+if git diff --quiet && git diff --cached --quiet; then
+    SOURCE_STATE=clean
+else
+    SOURCE_STATE=dirty
+fi
+CREATED_UTC=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+BASE_IMAGE=$(awk '/^FROM /{print $NF}' docker/Dockerfile.kbuild)
+{
+    echo "schema=evasive-linux-artifacts-v1"
+    echo "mode=${MODE}"
+    echo "created_utc=${CREATED_UTC}"
+    echo "source_repository=https://github.com/encrypted-execution/evasive-linux"
+    echo "source_commit=${COMMIT}"
+    echo "source_state_at_build=${SOURCE_STATE}"
+    echo "kernel_release=6.6.30"
+    echo "busybox_release=1.36.1"
+    echo "base_image=${BASE_IMAGE}"
+    echo "upstream_source_hashes=build/upstream-sources.sha256"
+    echo "artifact_hashes=build/SHA256SUMS"
+    echo "standalone_initramfs_module_comparison=build/standalone-modules.sha256 vs build/initramfs-modules.sha256"
+    echo "reproduce_checkout=git checkout ${COMMIT}"
+    echo "reproduce_build=${BUILD}"
+    echo "reproduce_boot=${BOOT}"
+    echo "reproduce_assert=${ASSERT}"
+    echo "runtime_coverage=QEMU x86_64 TCG; logs are runtime evidence; host static tests are not SMP/fault injection proof"
+} > build/artifact-manifest.txt
+cp provenance/upstream-sources.sha256 build/upstream-sources.sha256
+
+shopt -s nullglob
+ARTIFACTS=(
+    build/bzImage build/busybox build/System.map build/linux_banner.static
+    build/*.ko build/*.cpio.gz build/*.config build/*modules.sha256
+    build/artifact-manifest.txt build/upstream-sources.sha256
+)
+sha256sum "${ARTIFACTS[@]}" > build/SHA256SUMS
+sha256sum -c build/SHA256SUMS >/dev/null
+if ! diff -u build/standalone-modules.sha256 build/initramfs-modules.sha256; then
+    echo "standalone and initramfs module hashes differ" >&2
+    exit 1
+fi
+
+echo "Wrote build/artifact-manifest.txt and build/SHA256SUMS"
