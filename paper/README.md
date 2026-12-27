@@ -3,8 +3,9 @@
 LaTeX source for the evasive-linux preprint:
 *Live-Patching as Moving-Target Defense: Continuous In-Kernel Code
 Re-Randomization with Post-Supersession Honey-Trap Tripwires*,
-Archishmat Gore (Independent Researcher,
-[ORCID 0009-0002-4098-4377](https://orcid.org/0009-0002-4098-4377)).
+Archishmat Gore, independent researcher (unaffiliated; Encrypted Execution
+is the project, not an affiliation), ORCID
+[0009-0002-4098-4377](https://orcid.org/0009-0002-4098-4377), CC BY 4.0.
 Manuscript version 2.0: the continuous runtime revision.
 
 ## Archival status (separate from this live draft)
@@ -26,14 +27,23 @@ Versions:
 
 Submitted as-is to THCon 2027 (Regular paper); notification
 February 12, 2027, conference April 29–30, 2027, Toulouse.
-The submitted text was Zenodo **v1.1**, not v1.0. The source in this
-repository has moved on since the submission (see the revision below).
+The submitted text was Zenodo **v1.1** (an earlier revision of this README
+wrongly said v1.0); the source in this repository has moved on since the
+submission (see the revision below).
 
 Note: the author name in this source was corrected post-publication
 from "Archis Gore" to "Archishmat Gore" for consistency with the
 Zenodo record. The v1.0 PDF on Zenodo is unchanged.
 
 ### Manuscript 2.0 — continuous runtime revision (not a new publication)
+
+The December 27 v1.2 corrections established the independent affiliation,
+THCon v1.1 record, and merged-commit citations. They described the then-current
+finite five-generation implementation and removed "Continuous" from that
+draft's title. The later scheduler, randomized-placement, and bounded-reclaim
+implementation made continuous operation real; manuscript 2.0 therefore
+retains the archival corrections while using the continuous title again. This
+live manuscript does not publish or silently revise either Zenodo artifact.
 
 The working source documents random replacement-entry placement as well as
 continuous replacement and bounded reclamation. Each iteration loads a seeded
@@ -65,10 +75,13 @@ publication.
 
 The source previously added the Discussion paragraph "The same idea at other
 layers", covering the PHP reference implementation, encrypted-linux, and
-future JavaScript work. **No new Zenodo version, archival DOI, THCon
-submission, or other publication is created by this live draft.** Publishing
-it would require a separate, explicit versioned release under the existing
-concept DOI.
+future JavaScript work. Manuscript 2.0 preserves the corrected independent
+affiliation, THCon record (v1.1, above), and cited implementation commit (PR #11
+merged at `f07542348dcd04067742ca55ff6cb41906a6ce1f`; the previously cited
+`e49ad43` is not in this repository's history). **No new Zenodo version,
+archival DOI, THCon submission, or other publication is created by this live
+draft.** Publishing it would require a separate, explicit versioned release
+under the existing concept DOI.
 
 Building note: on recent macOS, TeX Live's universal `biber` can fail
 with "extracting arm64 binary with lipo failed". Use the native Homebrew
