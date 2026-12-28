@@ -39,10 +39,26 @@ with Post-Supersession Honey-Trap Tripwires\\[0.35em]
 \href{https://orcid.org/0009-0002-4098-4377}{ORCID: 0009-0002-4098-4377}
 \quad \texttt{me@archisgore.com}}
 
-\date{December 2026}
+\date{December 28, 2026 (Manuscript Version 2.0)}
 
 \begin{document}
 \maketitle
+
+\begin{center}
+\small Manuscript 2.0, revised December 28, 2026. This live, unpublished
+manuscript follows version 1.1 (December 21, 2026; DOI
+\href{https://doi.org/10.5281/zenodo.25502594}{10.5281/zenodo.25502594})
+and version 1.0 (December 18, 2026) under concept DOI
+\href{https://doi.org/10.5281/zenodo.25402888}{10.5281/zenodo.25402888};
+it does not create a new archival version or DOI. Licensed under CC BY 4.0.
+The author is unaffiliated (independent); Encrypted Execution is the project
+this work belongs to, not an affiliation. The THCon 2027 submission was
+version 1.1. Manuscript 2.0 retains the earlier independent-affiliation and
+merged-commit corrections and documents the subsequently implemented
+continuous scheduler, bounded reclamation, and randomized entry placement.
+The lifecycle baseline merged in PR \#11 at commit
+\texttt{\seqsplit{f07542348dcd04067742ca55ff6cb41906a6ce1f}}.
+\end{center}
 
 \begin{abstract}
 Linux's \texttt{CONFIG\_LIVEPATCH} subsystem, originally engineered as a
@@ -423,7 +439,8 @@ checks preserve the unoptimized path required by the blocking rewrite.
 
 \paragraph{Why block rather than log.} The version of this paper published
 as v1.0 described a log-only historical handler that returned zero and let
-the stale call proceed. That was an alarm after the attacker's code had
+the stale call proceed; version 1.1 (December 21, 2026) introduced the
+blocking trap. In v1.0, the alarm occurred only after the attacker's code had
 already run. The current handler instead neutralizes the stale entry and
 records the attempt for deferred reporting. Kprobes provide the supported
 text-bypass mechanism: registration handles W$\oplus$X text poking, and
@@ -474,10 +491,12 @@ The prototype is open source at
 2.0 licensed. The continuous revision described here includes the kernel and
 module build, reusable carrier and checked ELF instantiator, scheduled init
 script with bounded retirement, bounded attacker, positive/negative assertions,
-static lifecycle/instantiator tests, and artifact/provenance tooling. Earlier
-lifecycle evidence is distinguished from the new scheduler results rather
-than being relabeled as continuous operation. The preceding scheduler
-baseline merged as implementation PR \#15 at commit
+static lifecycle/instantiator tests, and artifact/provenance tooling. The
+lifecycle baseline merged as implementation PR \#11 at commit
+\texttt{\seqsplit{f07542348dcd04067742ca55ff6cb41906a6ce1f}}
+\cite{evasive_linux_lifecycle}. Its evidence is distinguished from the new
+scheduler results rather than being relabeled as continuous operation. The
+preceding scheduler baseline merged as implementation PR \#15 at commit
 \texttt{\seqsplit{ac3c44ffd02c2445376c057edda06b82f0ff860b}}
 \cite{evasive_linux_continuous}. The allocator-randomization and ELF-prefix
 work presented subsequently in this manuscript is a later revision; that older
