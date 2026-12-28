@@ -1,0 +1,2132 @@
+c[?7l[2J[0mSeaBIOS (version rel-1.17.0-0-gb52ca86e094d-prebuilt.qemu.org)
+
+
+iPXE (http://ipxe.org) 00:03.0 CA00 PCI2.10 PnP PMM+7EFD1C90+7EF31C90 CA00
+Press Ctrl-B to configure iPXE (PCI 00:03.0)...                                                                               
+
+
+Booting from ROM..c[?7l[2JLinux version 6.6.30 (root@bdde8ac038ec) (gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0, GNU ld (GNU Binutils for Ubuntu) 2.42) #1 SMP Mon Dec 28 18:02:38 UTC 2026
+Command line: console=ttyS0 panic=5 loglevel=7 no_hash_pointers evasive_interval_ms=1
+BIOS-provided physical RAM map:
+BIOS-e820: [mem 0x0000000000000000-0x000000000009fbff] usable
+BIOS-e820: [mem 0x000000000009fc00-0x000000000009ffff] reserved
+BIOS-e820: [mem 0x00000000000f0000-0x00000000000fffff] reserved
+BIOS-e820: [mem 0x0000000000100000-0x000000007ffdffff] usable
+BIOS-e820: [mem 0x000000007ffe0000-0x000000007fffffff] reserved
+BIOS-e820: [mem 0x00000000fffc0000-0x00000000ffffffff] reserved
+BIOS-e820: [mem 0x000000fd00000000-0x000000ffffffffff] reserved
+**********************************************************
+**   NOTICE NOTICE NOTICE NOTICE NOTICE NOTICE NOTICE   **
+**                                                      **
+** This system shows unhashed kernel memory addresses   **
+** via the console, logs, and other interfaces. This    **
+** might reduce the security of your system.            **
+**                                                      **
+** If you see this message and you are not debugging    **
+** the kernel, report this immediately to your system   **
+** administrator!                                       **
+**                                                      **
+**   NOTICE NOTICE NOTICE NOTICE NOTICE NOTICE NOTICE   **
+**********************************************************
+NX (Execute Disable) protection: active
+APIC: Static calls initialized
+last_pfn = 0x7ffe0 max_arch_pfn = 0x400000000
+x86/PAT: PAT support disabled because CONFIG_X86_PAT is disabled in the kernel.
+x86/PAT: Configuration [0-7]: WB  WT  UC- UC  WB  WT  UC- UC  
+found SMP MP-table at [mem 0x000f54c0-0x000f54cf]
+RAMDISK: [mem 0x7fe4a000-0x7ffdffff]
+ACPI: Early table checksum verification disabled
+ACPI: RSDP 0x00000000000F52E0 000014 (v00 BOCHS )
+ACPI: RSDT 0x000000007FFE2440 000034 (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+ACPI: FACP 0x000000007FFE22DC 000074 (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+ACPI: DSDT 0x000000007FFE0040 00229C (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+ACPI: FACS 0x000000007FFE0000 000040
+ACPI: APIC 0x000000007FFE2350 000090 (v03 BOCHS  BXPC     00000001 BXPC 00000001)
+ACPI: HPET 0x000000007FFE23E0 000038 (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+ACPI: WAET 0x000000007FFE2418 000028 (v01 BOCHS  BXPC     00000001 BXPC 00000001)
+ACPI: Reserving FACP table memory at [mem 0x7ffe22dc-0x7ffe234f]
+ACPI: Reserving DSDT table memory at [mem 0x7ffe0040-0x7ffe22db]
+ACPI: Reserving FACS table memory at [mem 0x7ffe0000-0x7ffe003f]
+ACPI: Reserving APIC table memory at [mem 0x7ffe2350-0x7ffe23df]
+ACPI: Reserving HPET table memory at [mem 0x7ffe23e0-0x7ffe2417]
+ACPI: Reserving WAET table memory at [mem 0x7ffe2418-0x7ffe243f]
+Zone ranges:
+  DMA32    [mem 0x0000000000001000-0x000000007ffdffff]
+  Normal   empty
+Movable zone start for each node
+Early memory node ranges
+  node   0: [mem 0x0000000000001000-0x000000000009efff]
+  node   0: [mem 0x0000000000100000-0x000000007ffdffff]
+Initmem setup node 0 [mem 0x0000000000001000-0x000000007ffdffff]
+On node 0, zone DMA32: 1 pages in unavailable ranges
+On node 0, zone DMA32: 97 pages in unavailable ranges
+On node 0, zone DMA32: 32 pages in unavailable ranges
+ACPI: PM-Timer IO Port: 0x608
+ACPI: LAPIC_NMI (acpi_id[0xff] dfl dfl lint[0x1])
+IOAPIC[0]: apic_id 0, version 32, address 0xfec00000, GSI 0-23
+ACPI: INT_SRC_OVR (bus 0 bus_irq 0 global_irq 2 dfl dfl)
+ACPI: INT_SRC_OVR (bus 0 bus_irq 5 global_irq 5 high level)
+ACPI: INT_SRC_OVR (bus 0 bus_irq 9 global_irq 9 high level)
+ACPI: INT_SRC_OVR (bus 0 bus_irq 10 global_irq 10 high level)
+ACPI: INT_SRC_OVR (bus 0 bus_irq 11 global_irq 11 high level)
+ACPI: Using ACPI (MADT) for SMP configuration information
+ACPI: HPET id: 0x8086a201 base: 0xfed00000
+smpboot: Allowing 4 CPUs, 0 hotplug CPUs
+[mem 0x80000000-0xfffbffff] available for PCI devices
+clocksource: refined-jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 7645519600211568 ns
+setup_percpu: NR_CPUS:8 nr_cpumask_bits:4 nr_cpu_ids:4 nr_node_ids:1
+percpu: Embedded 51 pages/cpu s169688 r8192 d31016 u524288
+Kernel command line: console=ttyS0 panic=5 loglevel=7 no_hash_pointers evasive_interval_ms=1
+Unknown kernel command line parameters "evasive_interval_ms=1", will be passed to user space.
+Dentry cache hash table entries: 262144 (order: 9, 2097152 bytes, linear)
+Inode-cache hash table entries: 131072 (order: 8, 1048576 bytes, linear)
+Built 1 zonelists, mobility grouping on.  Total pages: 515808
+mem auto-init: stack:all(zero), heap alloc:off, heap free:off
+Memory: 2045036K/2096632K available (6144K kernel code, 877K rwdata, 1248K rodata, 904K init, 1424K bss, 51336K reserved, 0K cma-reserved)
+SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=4, Nodes=1
+ftrace: allocating 13752 entries in 54 pages
+ftrace: allocated 54 pages with 4 groups
+rcu: Hierarchical RCU implementation.
+rcu: 	RCU restricting CPUs from NR_CPUS=8 to nr_cpu_ids=4.
+	Rude variant of Tasks RCU enabled.
+rcu: RCU calculated value of scheduler-enlistment delay is 25 jiffies.
+rcu: Adjusting geometry for rcu_fanout_leaf=16, nr_cpu_ids=4
+NR_IRQS: 4352, nr_irqs: 72, preallocated irqs: 16
+rcu: srcu_init: Setting srcu_struct sizes based on contention.
+Console: colour VGA+ 80x25
+printk: console [ttyS0] enabled
+ACPI: Core revision 20230628
+clocksource: hpet: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 19112604467 ns
+APIC: Switch to symmetric I/O mode setup
+..TIMER: vector=0x30 apic1=0 pin1=2 apic2=-1 pin2=-1
+tsc: Unable to calibrate against PIT
+tsc: using HPET reference calibration
+tsc: Detected 999.207 MHz processor
+tsc: Marking TSC unstable due to TSCs unsynchronized
+Calibrating delay loop (skipped), value calculated using timer frequency.. 1998.41 BogoMIPS (lpj=3996828)
+process: using AMD E400 aware idle routine
+Last level iTLB entries: 4KB 512, 2MB 255, 4MB 127
+Last level dTLB entries: 4KB 512, 2MB 255, 4MB 127, 1GB 0
+x86/fpu: x87 FPU will use FXSAVE
+Freeing SMP alternatives memory: 8K
+pid_max: default: 4096 minimum: 301
+Mount-cache hash table entries: 4096 (order: 3, 32768 bytes, linear)
+Mountpoint-cache hash table entries: 4096 (order: 3, 32768 bytes, linear)
+smpboot: CPU0: AMD QEMU Virtual CPU version 2.5+ (family: 0xf, model: 0x6b, stepping: 0x1)
+RCU Tasks Rude: Setting shift to 2 and lim to 1 rcu_task_cb_adjust=1.
+Performance Events: PMU not available due to virtualization, using software events only.
+signal: max sigframe size: 1040
+rcu: Hierarchical SRCU implementation.
+rcu: 	Max phase no-delay instances is 1000.
+smp: Bringing up secondary CPUs ...
+smpboot: x86: Booting SMP configuration:
+.... node  #0, CPUs:      #1 #2 #3
+calibrate_delay_direct() dropping max bogoMips estimate 4 = 4405500
+calibrate_delay_direct() dropping max bogoMips estimate 2 = 4388000
+calibrate_delay_direct() dropping min bogoMips estimate 4 = 3783000
+calibrate_delay_direct() dropping min bogoMips estimate 2 = 3785000
+calibrate_delay_direct() dropping max bogoMips estimate 4 = 4412000
+smp: Brought up 1 node, 4 CPUs
+smpboot: Max logical packages: 1
+smpboot: Total of 4 processors activated (7886.74 BogoMIPS)
+devtmpfs: initialized
+clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 7645041785100000 ns
+thermal_sys: Registered thermal governor 'step_wise'
+thermal_sys: Registered thermal governor 'user_space'
+cpuidle: using governor ladder
+kprobes: kprobe jump-optimization is enabled. All kprobes are optimized if possible.
+ACPI: Added _OSI(Module Device)
+ACPI: Added _OSI(Processor Device)
+ACPI: Added _OSI(3.0 _SCP Extensions)
+ACPI: Added _OSI(Processor Aggregator Device)
+ACPI Error: AE_BAD_PARAMETER, During Region initialization (20230628/tbxfload-52)
+ACPI: Unable to load the System Description Tables
+ACPI Error: Could not remove SCI handler (20230628/evmisc-251)
+clocksource: Switched to clocksource hpet
+pnp: PnP ACPI: disabled
+clocksource: acpi_pm: mask: 0xffffff max_cycles: 0xffffff, max_idle_ns: 2085701024 ns
+platform rtc_cmos: registered platform RTC device (no PNP device found)
+Unpacking initramfs...
+workingset: timestamp_bits=62 max_order=19 bucket_order=0
+Freeing initrd memory: 1624K
+Serial: 8250/16550 driver, 4 ports, IRQ sharing disabled
+serial8250: ttyS0 at I/O 0x3f8 (irq = 4, base_baud = 115200) is a 16550A
+i8042: PNP: No PS/2 controller found.
+i8042: Probing ports directly.
+serio: i8042 KBD port at 0x60,0x64 irq 1
+serio: i8042 AUX port at 0x60,0x64 irq 12
+IPI shorthand broadcast: enabled
+input: AT Translated Set 2 keyboard as /devices/platform/i8042/serio0/input/input0
+Unstable clock detected, switching default tracing clock to "global"
+If you want to keep using the local clock, then add:
+  "trace_clock=local"
+on the kernel command line
+input: ImExPS/2 Generic Explorer Mouse as /devices/platform/i8042/serio1/input/input2
+Freeing unused kernel image (initmem) memory: 904K
+Write protecting the kernel read-only data: 8192k
+Freeing unused kernel image (rodata/data gap) memory: 800K
+Run /init as init process
+random: busybox: uninitialized urandom read (4 bytes read)
+[ENTROPY] input_seed=0x60dca58d source=/dev/urandom
+[ENTROPY] reproduce=evasive_seed=0x60dca58d
+[SCHEDULER] evasive_cycles=0 interval_ms=1 (0 means no generation limit)
+===============================================================
+  evasive-linux demo 03: continuous livepatch replacement + bounded retirement
+===============================================================
+[ENV] kernel _text this boot: ffffffff9fc00000
+[ENV] online CPUs: 0-3
+      KASLR: ACTIVE (kernel base randomized at boot)
+[MODE] protected
+[Gen 01] load lp_runtime.ko as lp_01.ko 
+[SPACERS] generation=1 count=1
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +49744 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=49744
+sp01: loading out-of-tree module taints kernel.
+[GEN_PADDING] lp_01 text_prefix_bytes=8816
+instantiate-lp: lp_runtime -> lp_01 (.gnu.linkonce.this_module, +8816 NOP bytes in .text)
+lp_01: tainting kernel with TAINT_LIVEPATCH
+evasive-linux lp_01: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_01: new_func at ffffffffc03693e6
+evasive-linux lp_01: entry_offset=0x23e6
+livepatch: enabling patch 'lp_01'
+livepatch: 'lp_01': starting patching transition
+livepatch: 'lp_01': patching complete
+evasive-linux lp_01: transition complete; GENERATION_READY
+[Gen 01] health name=lp_01 state=ready transition_complete=1 timed_out=0 registered=0 armed=0 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+evasive-linux lp_01 — generation 01
+[Gen 01] placement: ffffffffc03693e6
+[RESIDENT] live_generation_modules=1 current=lp_01 trapped_predecessor=
+[Gen 02] load lp_runtime.ko as lp_02.ko poison_addr=0xffffffffc03693e6
+[SPACERS] generation=2 count=4
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +49952 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=49952
+instantiate-lp: spacer_template -> sp02 (.gnu.linkonce.this_module, +6016 bytes in .evasive_spacer)
+[SPACERS] sp02 allocation_pad=6016
+instantiate-lp: spacer_template -> sp03 (.gnu.linkonce.this_module, +64704 bytes in .evasive_spacer)
+[SPACERS] sp03 allocation_pad=64704
+instantiate-lp: spacer_template -> sp04 (.gnu.linkonce.this_module, +60592 bytes in .evasive_spacer)
+[SPACERS] sp04 allocation_pad=60592
+[GEN_PADDING] lp_02 text_prefix_bytes=40112
+instantiate-lp: lp_runtime -> lp_02 (.gnu.linkonce.this_module, +40112 NOP bytes in .text)
+evasive-linux lp_02: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_02: new_func at ffffffffc03aee26
+evasive-linux lp_02: entry_offset=0x9e26
+evasive-linux lp_02: previous-generation probe prevalidated and DISABLED at ffffffffc03693e6
+livepatch: enabling patch 'lp_02'
+livepatch: 'lp_02': starting patching transition
+livepatch: 'lp_02': patching complete
+evasive-linux lp_02: HONEY-TRAP armed at ffffffffc03693e6; health ready
+evasive-linux lp_02: transition complete; GENERATION_READY
+[Gen 02] health name=lp_02 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+[RECLAIM] sp02 references-drained attempts=1
+[RECLAIM] sp03 references-drained attempts=1
+[RECLAIM] sp04 references-drained attempts=1
+evasive-linux lp_02 — generation 02
+[Gen 02] placement: ffffffffc03aee26
+[RESIDENT] live_generation_modules=2 current=lp_02 trapped_predecessor=lp_01
+[Gen 03] load lp_runtime.ko as lp_03.ko poison_addr=0xffffffffc03aee26
+[SPACERS] generation=3 count=1
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +21296 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=21296
+[GEN_PADDING] lp_03 text_prefix_bytes=10128
+instantiate-lp: lp_runtime -> lp_03 (.gnu.linkonce.this_module, +10128 NOP bytes in .text)
+evasive-linux lp_03: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_03: new_func at ffffffffc0373906
+evasive-linux lp_03: entry_offset=0x2906
+evasive-linux lp_03: previous-generation probe prevalidated and DISABLED at ffffffffc03aee26
+livepatch: enabling patch 'lp_03'
+livepatch: 'lp_03': starting patching transition
+livepatch: 'lp_03': patching complete
+evasive-linux lp_03: HONEY-TRAP armed at ffffffffc03aee26; health ready
+evasive-linux lp_03: transition complete; GENERATION_READY
+[Gen 03] health name=lp_03 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+evasive-linux lp_03 — generation 03
+[Gen 03] placement: ffffffffc0373906
+evasive-linux lp_02: predecessor trap safely retired
+[RECLAIM] lp_01 references-drained attempts=1
+[RETIRE] lp_01 unloaded after lp_03 convergence
+[RESIDENT] live_generation_modules=2 current=lp_03 trapped_predecessor=lp_02
+[Gen 04] load lp_runtime.ko as lp_04.ko poison_addr=0xffffffffc0373906
+[SPACERS] generation=4 count=1
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +61824 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=61824
+[GEN_PADDING] lp_04 text_prefix_bytes=4224
+instantiate-lp: lp_runtime -> lp_04 (.gnu.linkonce.this_module, +4224 NOP bytes in .text)
+evasive-linux lp_04: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_04: new_func at ffffffffc035a1f6
+evasive-linux lp_04: entry_offset=0x11f6
+evasive-linux lp_04: previous-generation probe prevalidated and DISABLED at ffffffffc0373906
+livepatch: enabling patch 'lp_04'
+livepatch: 'lp_04': starting patching transition
+livepatch: 'lp_04': patching complete
+evasive-linux lp_04: HONEY-TRAP armed at ffffffffc0373906; health ready
+evasive-linux lp_04: transition complete; GENERATION_READY
+[Gen 04] health name=lp_04 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+evasive-linux lp_04 — generation 04
+[Gen 04] placement: ffffffffc035a1f6
+evasive-linux lp_03: predecessor trap safely retired
+[RECLAIM] lp_02 references-drained attempts=1
+[RETIRE] lp_02 unloaded after lp_04 convergence
+[RESIDENT] live_generation_modules=2 current=lp_04 trapped_predecessor=lp_03
+[Gen 05] load lp_runtime.ko as lp_05.ko poison_addr=0xffffffffc035a1f6
+[SPACERS] generation=5 count=6
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +61264 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=61264
+instantiate-lp: spacer_template -> sp02 (.gnu.linkonce.this_module, +7120 bytes in .evasive_spacer)
+[SPACERS] sp02 allocation_pad=7120
+instantiate-lp: spacer_template -> sp03 (.gnu.linkonce.this_module, +10976 bytes in .evasive_spacer)
+[SPACERS] sp03 allocation_pad=10976
+instantiate-lp: spacer_template -> sp04 (.gnu.linkonce.this_module, +46352 bytes in .evasive_spacer)
+[SPACERS] sp04 allocation_pad=46352
+instantiate-lp: spacer_template -> sp05 (.gnu.linkonce.this_module, +35120 bytes in .evasive_spacer)
+[SPACERS] sp05 allocation_pad=35120
+instantiate-lp: spacer_template -> sp06 (.gnu.linkonce.this_module, +15264 bytes in .evasive_spacer)
+[SPACERS] sp06 allocation_pad=15264
+[GEN_PADDING] lp_05 text_prefix_bytes=44816
+instantiate-lp: lp_runtime -> lp_05 (.gnu.linkonce.this_module, +44816 NOP bytes in .text)
+evasive-linux lp_05: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_05: new_func at ffffffffc03cb086
+evasive-linux lp_05: entry_offset=0xb086
+evasive-linux lp_05: previous-generation probe prevalidated and DISABLED at ffffffffc035a1f6
+livepatch: enabling patch 'lp_05'
+livepatch: 'lp_05': starting patching transition
+livepatch: 'lp_05': patching complete
+evasive-linux lp_05: HONEY-TRAP armed at ffffffffc035a1f6; health ready
+evasive-linux lp_05: transition complete; GENERATION_READY
+[Gen 05] health name=lp_05 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+[RECLAIM] sp02 references-drained attempts=1
+[RECLAIM] sp03 references-drained attempts=1
+[RECLAIM] sp04 references-drained attempts=1
+[RECLAIM] sp05 references-drained attempts=1
+[RECLAIM] sp06 references-drained attempts=1
+evasive-linux lp_05 — generation 05
+[Gen 05] placement: ffffffffc03cb086
+evasive-linux lp_04: predecessor trap safely retired
+[RECLAIM] lp_03 references-drained attempts=1
+[RETIRE] lp_03 unloaded after lp_05 convergence
+[RESIDENT] live_generation_modules=2 current=lp_05 trapped_predecessor=lp_04
+[SCHEDULER] bounded observation complete through lp_05; resident set returns to two after each transient load
+worker=1 calls=346 transitions=141
+worker=2 calls=335 transitions=141
+worker=3 calls=333 transitions=139
+worker=4 calls=338 transitions=139
+[STRESS] multi-vCPU legitimate in-transition calls: OK calls=1352 transition_observations=560 rejected=0
+attacker: dispatching 1 call(s) to ffffffffc035a1f6 ...
+attacker: call to ffffffffc035a1f6 returned -13, stale code output: ''
+attacker: summary calls=1 rejected=1 succeeded=0 other=0 done=1
+attacker: exit waiting for result completion
+attacker: exit releasing and stopping joined task
+attacker: exit joined task; dropping reference
+[ATTACKER_TEST] phase=single calls=1 rejected=1 succeeded=0 other=0 done=1 hits_before=0 hits_after=1 hit_delta=1
+attacker: dispatching 1 call(s) to ffffffffc035a1f6 ...
+attacker: call to ffffffffc035a1f6 returned -13, stale code output: ''
+attacker: summary calls=1 rejected=1 succeeded=0 other=0 done=1
+attacker: exit waiting for result completion
+attacker: exit releasing and stopping joined task
+attacker: exit joined task; dropping reference
+[ATTACKER_TEST] phase=immediate-unload calls=1 rejected=1 succeeded=0 other=0 done=1 hits_before=1 hits_after=2 hit_delta=1
+attacker: dispatching 4 call(s) to ffffffffc035a1f6 ...
+attacker: call to ffffffffc035a1f6 returned -13, stale code output: ''
+attacker: summary calls=4 rejected=4 succeeded=0 other=0 done=1
+attacker: exit waiting for result completion
+attacker: exit releasing and stopping joined task
+attacker: exit joined task; dropping reference
+[ATTACKER_TEST] phase=delayed-unload calls=4 rejected=4 succeeded=0 other=0 done=1 hits_before=2 hits_after=6 hit_delta=4
+attacker: dispatching 64 call(s) to ffffffffc035a1f6 ...
+attacker: call to ffffffffc035a1f6 returned -13, stale code output: ''
+attacker: summary calls=64 rejected=64 succeeded=0 other=0 done=1
+attacker: exit waiting for result completion
+attacker: exit releasing and stopping joined task
+attacker: exit joined task; dropping reference
+[ATTACKER_TEST] phase=repeated calls=64 rejected=64 succeeded=0 other=0 done=1 hits_before=6 hits_after=70 hit_delta=64
+[TRAP_STATUS] name=lp_05 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=70 unexpected_post_hits=0 sequence=70 caller=0xffffffffc03510ce cpu=1
+layout-attacker: read at ffffffff8163e4e0 FAILED (-14) -- hardcoded address is wrong
+[NEGATIVE] stale-pointer injection: BLOCKED
+[NEGATIVE] hardcoded-layout read: DEFEATED
+[SUCCESS] legit caller reaches current generation: OK
+[SUCCESS] userland workload: OK
+[CONTINUOUS] no generation limit; lp_NN instances continue until stopped
+[Gen 06] load lp_runtime.ko as lp_06.ko poison_addr=0xffffffffc03cb086
+[SPACERS] generation=6 count=3
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +45088 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=45088
+instantiate-lp: spacer_template -> sp02 (.gnu.linkonce.this_module, +43088 bytes in .evasive_spacer)
+[SPACERS] sp02 allocation_pad=43088
+instantiate-lp: spacer_template -> sp03 (.gnu.linkonce.this_module, +33744 bytes in .evasive_spacer)
+[SPACERS] sp03 allocation_pad=33744
+[GEN_PADDING] lp_06 text_prefix_bytes=12592
+instantiate-lp: lp_runtime -> lp_06 (.gnu.linkonce.this_module, +12592 NOP bytes in .text)
+evasive-linux lp_06: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_06: new_func at ffffffffc039d2a6
+evasive-linux lp_06: entry_offset=0x32a6
+evasive-linux lp_06: previous-generation probe prevalidated and DISABLED at ffffffffc03cb086
+livepatch: enabling patch 'lp_06'
+livepatch: 'lp_06': starting patching transition
+livepatch: 'lp_06': patching complete
+evasive-linux lp_06: HONEY-TRAP armed at ffffffffc03cb086; health ready
+evasive-linux lp_06: transition complete; GENERATION_READY
+[Gen 06] health name=lp_06 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+[RECLAIM] sp02 references-drained attempts=1
+[RECLAIM] sp03 references-drained attempts=1
+evasive-linux lp_06 — generation 06
+[Gen 06] placement: ffffffffc039d2a6
+evasive-linux lp_05: predecessor trap safely retired
+[RECLAIM] lp_04 references-drained attempts=1
+[RETIRE] lp_04 unloaded after lp_06 convergence
+[RESIDENT] live_generation_modules=2 current=lp_06 trapped_predecessor=lp_05
+[Gen 07] load lp_runtime.ko as lp_07.ko poison_addr=0xffffffffc039d2a6
+[SPACERS] generation=7 count=1
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +29728 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=29728
+[GEN_PADDING] lp_07 text_prefix_bytes=54096
+instantiate-lp: lp_runtime -> lp_07 (.gnu.linkonce.this_module, +54096 NOP bytes in .text)
+evasive-linux lp_07: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_07: new_func at ffffffffc03784c6
+evasive-linux lp_07: entry_offset=0xd4c6
+evasive-linux lp_07: previous-generation probe prevalidated and DISABLED at ffffffffc039d2a6
+livepatch: enabling patch 'lp_07'
+livepatch: 'lp_07': starting patching transition
+livepatch: 'lp_07': patching complete
+evasive-linux lp_07: HONEY-TRAP armed at ffffffffc039d2a6; health ready
+evasive-linux lp_07: transition complete; GENERATION_READY
+[Gen 07] health name=lp_07 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+evasive-linux lp_07 — generation 07
+[Gen 07] placement: ffffffffc03784c6
+evasive-linux lp_06: predecessor trap safely retired
+[RECLAIM] lp_05 references-drained attempts=1
+[RETIRE] lp_05 unloaded after lp_07 convergence
+[RESIDENT] live_generation_modules=2 current=lp_07 trapped_predecessor=lp_06
+[Gen 08] load lp_runtime.ko as lp_08.ko poison_addr=0xffffffffc03784c6
+[SPACERS] generation=8 count=3
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +63696 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=63696
+instantiate-lp: spacer_template -> sp02 (.gnu.linkonce.this_module, +30416 bytes in .evasive_spacer)
+[SPACERS] sp02 allocation_pad=30416
+instantiate-lp: spacer_template -> sp03 (.gnu.linkonce.this_module, +43856 bytes in .evasive_spacer)
+[SPACERS] sp03 allocation_pad=43856
+[GEN_PADDING] lp_08 text_prefix_bytes=52608
+instantiate-lp: lp_runtime -> lp_08 (.gnu.linkonce.this_module, +52608 NOP bytes in .text)
+evasive-linux lp_08: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_08: new_func at ffffffffc03c2ef6
+evasive-linux lp_08: entry_offset=0xcef6
+evasive-linux lp_08: previous-generation probe prevalidated and DISABLED at ffffffffc03784c6
+livepatch: enabling patch 'lp_08'
+livepatch: 'lp_08': starting patching transition
+livepatch: 'lp_08': patching complete
+evasive-linux lp_08: HONEY-TRAP armed at ffffffffc03784c6; health ready
+evasive-linux lp_08: transition complete; GENERATION_READY
+[Gen 08] health name=lp_08 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+[RECLAIM] sp02 references-drained attempts=1
+[RECLAIM] sp03 references-drained attempts=1
+evasive-linux lp_08 — generation 08
+[Gen 08] placement: ffffffffc03c2ef6
+evasive-linux lp_07: predecessor trap safely retired
+[RECLAIM] lp_06 references-drained attempts=1
+[RETIRE] lp_06 unloaded after lp_08 convergence
+[RESIDENT] live_generation_modules=2 current=lp_08 trapped_predecessor=lp_07
+[Gen 09] load lp_runtime.ko as lp_09.ko poison_addr=0xffffffffc03c2ef6
+[SPACERS] generation=9 count=2
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +56816 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=56816
+instantiate-lp: spacer_template -> sp02 (.gnu.linkonce.this_module, +13184 bytes in .evasive_spacer)
+[SPACERS] sp02 allocation_pad=13184
+[GEN_PADDING] lp_09 text_prefix_bytes=11440
+instantiate-lp: lp_runtime -> lp_09 (.gnu.linkonce.this_module, +11440 NOP bytes in .text)
+evasive-linux lp_09: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_09: new_func at ffffffffc035de26
+evasive-linux lp_09: entry_offset=0x2e26
+evasive-linux lp_09: previous-generation probe prevalidated and DISABLED at ffffffffc03c2ef6
+livepatch: enabling patch 'lp_09'
+livepatch: 'lp_09': starting patching transition
+livepatch: 'lp_09': patching complete
+evasive-linux lp_09: HONEY-TRAP armed at ffffffffc03c2ef6; health ready
+evasive-linux lp_09: transition complete; GENERATION_READY
+[Gen 09] health name=lp_09 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+[RECLAIM] sp02 references-drained attempts=1
+evasive-linux lp_09 — generation 09
+[Gen 09] placement: ffffffffc035de26
+evasive-linux lp_08: predecessor trap safely retired
+[RECLAIM] lp_07 references-drained attempts=1
+[RETIRE] lp_07 unloaded after lp_09 convergence
+[RESIDENT] live_generation_modules=2 current=lp_09 trapped_predecessor=lp_08
+[Gen 10] load lp_runtime.ko as lp_10.ko poison_addr=0xffffffffc035de26
+[SPACERS] generation=10 count=6
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +53664 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=53664
+instantiate-lp: spacer_template -> sp02 (.gnu.linkonce.this_module, +64160 bytes in .evasive_spacer)
+[SPACERS] sp02 allocation_pad=64160
+instantiate-lp: spacer_template -> sp03 (.gnu.linkonce.this_module, +16592 bytes in .evasive_spacer)
+[SPACERS] sp03 allocation_pad=16592
+instantiate-lp: spacer_template -> sp04 (.gnu.linkonce.this_module, +35680 bytes in .evasive_spacer)
+[SPACERS] sp04 allocation_pad=35680
+instantiate-lp: spacer_template -> sp05 (.gnu.linkonce.this_module, +62544 bytes in .evasive_spacer)
+[SPACERS] sp05 allocation_pad=62544
+instantiate-lp: spacer_template -> sp06 (.gnu.linkonce.this_module, +14752 bytes in .evasive_spacer)
+[SPACERS] sp06 allocation_pad=14752
+[GEN_PADDING] lp_10 text_prefix_bytes=8096
+instantiate-lp: lp_runtime -> lp_10 (.gnu.linkonce.this_module, +8096 NOP bytes in .text)
+evasive-linux lp_10: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_10: new_func at ffffffffc039c116
+evasive-linux lp_10: entry_offset=0x2116
+evasive-linux lp_10: previous-generation probe prevalidated and DISABLED at ffffffffc035de26
+livepatch: enabling patch 'lp_10'
+livepatch: 'lp_10': starting patching transition
+livepatch: 'lp_10': patching complete
+evasive-linux lp_10: HONEY-TRAP armed at ffffffffc035de26; health ready
+evasive-linux lp_10: transition complete; GENERATION_READY
+[Gen 10] health name=lp_10 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+[RECLAIM] sp02 references-drained attempts=1
+[RECLAIM] sp03 references-drained attempts=1
+[RECLAIM] sp04 references-drained attempts=1
+[RECLAIM] sp05 references-drained attempts=1
+[RECLAIM] sp06 references-drained attempts=1
+evasive-linux lp_10 — generation 10
+[Gen 10] placement: ffffffffc039c116
+evasive-linux lp_09: predecessor trap safely retired
+[RECLAIM] lp_08 references-drained attempts=1
+[RETIRE] lp_08 unloaded after lp_10 convergence
+[RESIDENT] live_generation_modules=2 current=lp_10 trapped_predecessor=lp_09
+[Gen 11] load lp_runtime.ko as lp_11.ko poison_addr=0xffffffffc039c116
+[SPACERS] generation=11 count=2
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +46384 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=46384
+instantiate-lp: spacer_template -> sp02 (.gnu.linkonce.this_module, +55456 bytes in .evasive_spacer)
+[SPACERS] sp02 allocation_pad=55456
+[GEN_PADDING] lp_11 text_prefix_bytes=64352
+instantiate-lp: lp_runtime -> lp_11 (.gnu.linkonce.this_module, +64352 NOP bytes in .text)
+evasive-linux lp_11: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_11: new_func at ffffffffc03c3cd6
+evasive-linux lp_11: entry_offset=0xfcd6
+evasive-linux lp_11: previous-generation probe prevalidated and DISABLED at ffffffffc039c116
+livepatch: enabling patch 'lp_11'
+livepatch: 'lp_11': starting patching transition
+livepatch: 'lp_11': patching complete
+evasive-linux lp_11: HONEY-TRAP armed at ffffffffc039c116; health ready
+evasive-linux lp_11: transition complete; GENERATION_READY
+[Gen 11] health name=lp_11 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+[RECLAIM] sp02 references-drained attempts=1
+evasive-linux lp_11 — generation 11
+[Gen 11] placement: ffffffffc03c3cd6
+evasive-linux lp_10: predecessor trap safely retired
+[RECLAIM] lp_09 references-drained attempts=1
+[RETIRE] lp_09 unloaded after lp_11 convergence
+[RESIDENT] live_generation_modules=2 current=lp_11 trapped_predecessor=lp_10
+[Gen 12] load lp_runtime.ko as lp_12.ko poison_addr=0xffffffffc03c3cd6
+[SPACERS] generation=12 count=1
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +14368 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=14368
+[GEN_PADDING] lp_12 text_prefix_bytes=13456
+instantiate-lp: lp_runtime -> lp_12 (.gnu.linkonce.this_module, +13456 NOP bytes in .text)
+evasive-linux lp_12: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_12: new_func at ffffffffc036e606
+evasive-linux lp_12: entry_offset=0x3606
+evasive-linux lp_12: previous-generation probe prevalidated and DISABLED at ffffffffc03c3cd6
+livepatch: enabling patch 'lp_12'
+livepatch: 'lp_12': starting patching transition
+livepatch: 'lp_12': patching complete
+evasive-linux lp_12: HONEY-TRAP armed at ffffffffc03c3cd6; health ready
+evasive-linux lp_12: transition complete; GENERATION_READY
+[Gen 12] health name=lp_12 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+evasive-linux lp_12 — generation 12
+[Gen 12] placement: ffffffffc036e606
+evasive-linux lp_11: predecessor trap safely retired
+[RECLAIM] lp_10 references-drained attempts=1
+[RETIRE] lp_10 unloaded after lp_12 convergence
+[RESIDENT] live_generation_modules=2 current=lp_12 trapped_predecessor=lp_11
+[Gen 13] load lp_runtime.ko as lp_13.ko poison_addr=0xffffffffc036e606
+[SPACERS] generation=13 count=1
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +8960 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=8960
+[GEN_PADDING] lp_13 text_prefix_bytes=31680
+instantiate-lp: lp_runtime -> lp_13 (.gnu.linkonce.this_module, +31680 NOP bytes in .text)
+evasive-linux lp_13: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_13: new_func at ffffffffc037dd36
+evasive-linux lp_13: entry_offset=0x7d36
+evasive-linux lp_13: previous-generation probe prevalidated and DISABLED at ffffffffc036e606
+livepatch: enabling patch 'lp_13'
+livepatch: 'lp_13': starting patching transition
+livepatch: 'lp_13': patching complete
+evasive-linux lp_13: HONEY-TRAP armed at ffffffffc036e606; health ready
+evasive-linux lp_13: transition complete; GENERATION_READY
+[Gen 13] health name=lp_13 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+evasive-linux lp_13 — generation 13
+[Gen 13] placement: ffffffffc037dd36
+evasive-linux lp_12: predecessor trap safely retired
+[RECLAIM] lp_11 references-drained attempts=1
+[RETIRE] lp_11 unloaded after lp_13 convergence
+[RESIDENT] live_generation_modules=2 current=lp_13 trapped_predecessor=lp_12
+[Gen 14] load lp_runtime.ko as lp_14.ko poison_addr=0xffffffffc037dd36
+[SPACERS] generation=14 count=8
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +31888 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=31888
+instantiate-lp: spacer_template -> sp02 (.gnu.linkonce.this_module, +59968 bytes in .evasive_spacer)
+[SPACERS] sp02 allocation_pad=59968
+instantiate-lp: spacer_template -> sp03 (.gnu.linkonce.this_module, +41024 bytes in .evasive_spacer)
+[SPACERS] sp03 allocation_pad=41024
+instantiate-lp: spacer_template -> sp04 (.gnu.linkonce.this_module, +32448 bytes in .evasive_spacer)
+[SPACERS] sp04 allocation_pad=32448
+instantiate-lp: spacer_template -> sp05 (.gnu.linkonce.this_module, +27184 bytes in .evasive_spacer)
+[SPACERS] sp05 allocation_pad=27184
+instantiate-lp: spacer_template -> sp06 (.gnu.linkonce.this_module, +11968 bytes in .evasive_spacer)
+[SPACERS] sp06 allocation_pad=11968
+instantiate-lp: spacer_template -> sp07 (.gnu.linkonce.this_module, +64752 bytes in .evasive_spacer)
+[SPACERS] sp07 allocation_pad=64752
+instantiate-lp: spacer_template -> sp08 (.gnu.linkonce.this_module, +512 bytes in .evasive_spacer)
+[SPACERS] sp08 allocation_pad=512
+[GEN_PADDING] lp_14 text_prefix_bytes=56432
+instantiate-lp: lp_runtime -> lp_14 (.gnu.linkonce.this_module, +56432 NOP bytes in .text)
+evasive-linux lp_14: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_14: new_func at ffffffffc03fede6
+evasive-linux lp_14: entry_offset=0xdde6
+evasive-linux lp_14: previous-generation probe prevalidated and DISABLED at ffffffffc037dd36
+livepatch: enabling patch 'lp_14'
+livepatch: 'lp_14': starting patching transition
+livepatch: 'lp_14': patching complete
+evasive-linux lp_14: HONEY-TRAP armed at ffffffffc037dd36; health ready
+evasive-linux lp_14: transition complete; GENERATION_READY
+[Gen 14] health name=lp_14 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+[RECLAIM] sp02 references-drained attempts=1
+[RECLAIM] sp03 references-drained attempts=1
+[RECLAIM] sp04 references-drained attempts=1
+[RECLAIM] sp05 references-drained attempts=1
+[RECLAIM] sp06 references-drained attempts=1
+[RECLAIM] sp07 references-drained attempts=1
+[RECLAIM] sp08 references-drained attempts=1
+evasive-linux lp_14 — generation 14
+[Gen 14] placement: ffffffffc03fede6
+evasive-linux lp_13: predecessor trap safely retired
+[RECLAIM] lp_12 references-drained attempts=1
+[RETIRE] lp_12 unloaded after lp_14 convergence
+[RESIDENT] live_generation_modules=2 current=lp_14 trapped_predecessor=lp_13
+[Gen 15] load lp_runtime.ko as lp_15.ko poison_addr=0xffffffffc03fede6
+[SPACERS] generation=15 count=0
+[GEN_PADDING] lp_15 text_prefix_bytes=40368
+instantiate-lp: lp_runtime -> lp_15 (.gnu.linkonce.this_module, +40368 NOP bytes in .text)
+evasive-linux lp_15: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_15: new_func at ffffffffc0360f26
+evasive-linux lp_15: entry_offset=0x9f26
+evasive-linux lp_15: previous-generation probe prevalidated and DISABLED at ffffffffc03fede6
+livepatch: enabling patch 'lp_15'
+livepatch: 'lp_15': starting patching transition
+livepatch: 'lp_15': patching complete
+evasive-linux lp_15: HONEY-TRAP armed at ffffffffc03fede6; health ready
+evasive-linux lp_15: transition complete; GENERATION_READY
+[Gen 15] health name=lp_15 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+evasive-linux lp_15 — generation 15
+[Gen 15] placement: ffffffffc0360f26
+evasive-linux lp_14: predecessor trap safely retired
+[RECLAIM] lp_13 references-drained attempts=1
+[RETIRE] lp_13 unloaded after lp_15 convergence
+[RESIDENT] live_generation_modules=2 current=lp_15 trapped_predecessor=lp_14
+[Gen 16] load lp_runtime.ko as lp_16.ko poison_addr=0xffffffffc0360f26
+[SPACERS] generation=16 count=0
+[GEN_PADDING] lp_16 text_prefix_bytes=14736
+instantiate-lp: lp_runtime -> lp_16 (.gnu.linkonce.this_module, +14736 NOP bytes in .text)
+evasive-linux lp_16: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_16: new_func at ffffffffc0370b06
+evasive-linux lp_16: entry_offset=0x3b06
+evasive-linux lp_16: previous-generation probe prevalidated and DISABLED at ffffffffc0360f26
+livepatch: enabling patch 'lp_16'
+livepatch: 'lp_16': starting patching transition
+livepatch: 'lp_16': patching complete
+evasive-linux lp_16: HONEY-TRAP armed at ffffffffc0360f26; health ready
+evasive-linux lp_16: transition complete; GENERATION_READY
+[Gen 16] health name=lp_16 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+evasive-linux lp_16 — generation 16
+[Gen 16] placement: ffffffffc0370b06
+evasive-linux lp_15: predecessor trap safely retired
+[RECLAIM] lp_14 references-drained attempts=1
+[RETIRE] lp_14 unloaded after lp_16 convergence
+[RESIDENT] live_generation_modules=2 current=lp_16 trapped_predecessor=lp_15
+[Gen 17] load lp_runtime.ko as lp_17.ko poison_addr=0xffffffffc0370b06
+[SPACERS] generation=17 count=5
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +53936 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=53936
+instantiate-lp: spacer_template -> sp02 (.gnu.linkonce.this_module, +47776 bytes in .evasive_spacer)
+[SPACERS] sp02 allocation_pad=47776
+instantiate-lp: spacer_template -> sp03 (.gnu.linkonce.this_module, +40720 bytes in .evasive_spacer)
+[SPACERS] sp03 allocation_pad=40720
+instantiate-lp: spacer_template -> sp04 (.gnu.linkonce.this_module, +60448 bytes in .evasive_spacer)
+[SPACERS] sp04 allocation_pad=60448
+instantiate-lp: spacer_template -> sp05 (.gnu.linkonce.this_module, +39888 bytes in .evasive_spacer)
+[SPACERS] sp05 allocation_pad=39888
+[GEN_PADDING] lp_17 text_prefix_bytes=48208
+instantiate-lp: lp_runtime -> lp_17 (.gnu.linkonce.this_module, +48208 NOP bytes in .text)
+evasive-linux lp_17: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_17: new_func at ffffffffc03eddc6
+evasive-linux lp_17: entry_offset=0xbdc6
+evasive-linux lp_17: previous-generation probe prevalidated and DISABLED at ffffffffc0370b06
+livepatch: enabling patch 'lp_17'
+livepatch: 'lp_17': starting patching transition
+livepatch: 'lp_17': patching complete
+evasive-linux lp_17: HONEY-TRAP armed at ffffffffc0370b06; health ready
+evasive-linux lp_17: transition complete; GENERATION_READY
+[Gen 17] health name=lp_17 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+[RECLAIM] sp02 references-drained attempts=1
+[RECLAIM] sp03 references-drained attempts=1
+[RECLAIM] sp04 references-drained attempts=1
+[RECLAIM] sp05 references-drained attempts=1
+evasive-linux lp_17 — generation 17
+[Gen 17] placement: ffffffffc03eddc6
+evasive-linux lp_16: predecessor trap safely retired
+[RECLAIM] lp_15 references-drained attempts=1
+[RETIRE] lp_15 unloaded after lp_17 convergence
+[RESIDENT] live_generation_modules=2 current=lp_17 trapped_predecessor=lp_16
+[Gen 18] load lp_runtime.ko as lp_18.ko poison_addr=0xffffffffc03eddc6
+[SPACERS] generation=18 count=4
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +58896 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=58896
+instantiate-lp: spacer_template -> sp02 (.gnu.linkonce.this_module, +816 bytes in .evasive_spacer)
+[SPACERS] sp02 allocation_pad=816
+instantiate-lp: spacer_template -> sp03 (.gnu.linkonce.this_module, +1696 bytes in .evasive_spacer)
+[SPACERS] sp03 allocation_pad=1696
+instantiate-lp: spacer_template -> sp04 (.gnu.linkonce.this_module, +48560 bytes in .evasive_spacer)
+[SPACERS] sp04 allocation_pad=48560
+[GEN_PADDING] lp_18 text_prefix_bytes=27744
+instantiate-lp: lp_runtime -> lp_18 (.gnu.linkonce.this_module, +27744 NOP bytes in .text)
+evasive-linux lp_18: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_18: new_func at ffffffffc03a9dd6
+evasive-linux lp_18: entry_offset=0x6dd6
+evasive-linux lp_18: previous-generation probe prevalidated and DISABLED at ffffffffc03eddc6
+livepatch: enabling patch 'lp_18'
+livepatch: 'lp_18': starting patching transition
+livepatch: 'lp_18': patching complete
+evasive-linux lp_18: HONEY-TRAP armed at ffffffffc03eddc6; health ready
+evasive-linux lp_18: transition complete; GENERATION_READY
+[Gen 18] health name=lp_18 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+[RECLAIM] sp02 references-drained attempts=1
+[RECLAIM] sp03 references-drained attempts=1
+[RECLAIM] sp04 references-drained attempts=1
+evasive-linux lp_18 — generation 18
+[Gen 18] placement: ffffffffc03a9dd6
+evasive-linux lp_17: predecessor trap safely retired
+[RECLAIM] lp_16 references-drained attempts=1
+[RETIRE] lp_16 unloaded after lp_18 convergence
+[RESIDENT] live_generation_modules=2 current=lp_18 trapped_predecessor=lp_17
+[Gen 19] load lp_runtime.ko as lp_19.ko poison_addr=0xffffffffc03a9dd6
+[SPACERS] generation=19 count=7
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +64240 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=64240
+instantiate-lp: spacer_template -> sp02 (.gnu.linkonce.this_module, +64640 bytes in .evasive_spacer)
+[SPACERS] sp02 allocation_pad=64640
+instantiate-lp: spacer_template -> sp03 (.gnu.linkonce.this_module, +11088 bytes in .evasive_spacer)
+[SPACERS] sp03 allocation_pad=11088
+instantiate-lp: spacer_template -> sp04 (.gnu.linkonce.this_module, +38848 bytes in .evasive_spacer)
+[SPACERS] sp04 allocation_pad=38848
+instantiate-lp: spacer_template -> sp05 (.gnu.linkonce.this_module, +21008 bytes in .evasive_spacer)
+[SPACERS] sp05 allocation_pad=21008
+instantiate-lp: spacer_template -> sp06 (.gnu.linkonce.this_module, +18064 bytes in .evasive_spacer)
+[SPACERS] sp06 allocation_pad=18064
+instantiate-lp: spacer_template -> sp07 (.gnu.linkonce.this_module, +6288 bytes in .evasive_spacer)
+[SPACERS] sp07 allocation_pad=6288
+[GEN_PADDING] lp_19 text_prefix_bytes=42336
+instantiate-lp: lp_runtime -> lp_19 (.gnu.linkonce.this_module, +42336 NOP bytes in .text)
+evasive-linux lp_19: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_19: new_func at ffffffffc03f96d6
+evasive-linux lp_19: entry_offset=0xa6d6
+evasive-linux lp_19: previous-generation probe prevalidated and DISABLED at ffffffffc03a9dd6
+livepatch: enabling patch 'lp_19'
+livepatch: 'lp_19': starting patching transition
+livepatch: 'lp_19': patching complete
+evasive-linux lp_19: HONEY-TRAP armed at ffffffffc03a9dd6; health ready
+evasive-linux lp_19: transition complete; GENERATION_READY
+[Gen 19] health name=lp_19 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+[RECLAIM] sp02 references-drained attempts=1
+[RECLAIM] sp03 references-drained attempts=1
+[RECLAIM] sp04 references-drained attempts=1
+[RECLAIM] sp05 references-drained attempts=1
+[RECLAIM] sp06 references-drained attempts=1
+[RECLAIM] sp07 references-drained attempts=1
+evasive-linux lp_19 — generation 19
+[Gen 19] placement: ffffffffc03f96d6
+evasive-linux lp_18: predecessor trap safely retired
+[RECLAIM] lp_17 references-drained attempts=1
+[RETIRE] lp_17 unloaded after lp_19 convergence
+[RESIDENT] live_generation_modules=2 current=lp_19 trapped_predecessor=lp_18
+[Gen 20] load lp_runtime.ko as lp_20.ko poison_addr=0xffffffffc03f96d6
+[SPACERS] generation=20 count=5
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +13216 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=13216
+instantiate-lp: spacer_template -> sp02 (.gnu.linkonce.this_module, +12304 bytes in .evasive_spacer)
+[SPACERS] sp02 allocation_pad=12304
+instantiate-lp: spacer_template -> sp03 (.gnu.linkonce.this_module, +54320 bytes in .evasive_spacer)
+[SPACERS] sp03 allocation_pad=54320
+instantiate-lp: spacer_template -> sp04 (.gnu.linkonce.this_module, +64400 bytes in .evasive_spacer)
+[SPACERS] sp04 allocation_pad=64400
+instantiate-lp: spacer_template -> sp05 (.gnu.linkonce.this_module, +36704 bytes in .evasive_spacer)
+[SPACERS] sp05 allocation_pad=36704
+[GEN_PADDING] lp_20 text_prefix_bytes=49472
+instantiate-lp: lp_runtime -> lp_20 (.gnu.linkonce.this_module, +49472 NOP bytes in .text)
+evasive-linux lp_20: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_20: new_func at ffffffffc03cc2b6
+evasive-linux lp_20: entry_offset=0xc2b6
+evasive-linux lp_20: previous-generation probe prevalidated and DISABLED at ffffffffc03f96d6
+livepatch: enabling patch 'lp_20'
+livepatch: 'lp_20': starting patching transition
+livepatch: 'lp_20': patching complete
+evasive-linux lp_20: HONEY-TRAP armed at ffffffffc03f96d6; health ready
+evasive-linux lp_20: transition complete; GENERATION_READY
+[Gen 20] health name=lp_20 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+[RECLAIM] sp02 references-drained attempts=1
+[RECLAIM] sp03 references-drained attempts=1
+[RECLAIM] sp04 references-drained attempts=1
+[RECLAIM] sp05 references-drained attempts=1
+evasive-linux lp_20 — generation 20
+[Gen 20] placement: ffffffffc03cc2b6
+evasive-linux lp_19: predecessor trap safely retired
+[RECLAIM] lp_18 references-drained attempts=1
+[RETIRE] lp_18 unloaded after lp_20 convergence
+[RESIDENT] live_generation_modules=2 current=lp_20 trapped_predecessor=lp_19
+[Gen 21] load lp_runtime.ko as lp_21.ko poison_addr=0xffffffffc03cc2b6
+[SPACERS] generation=21 count=7
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +41616 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=41616
+instantiate-lp: spacer_template -> sp02 (.gnu.linkonce.this_module, +50496 bytes in .evasive_spacer)
+[SPACERS] sp02 allocation_pad=50496
+instantiate-lp: spacer_template -> sp03 (.gnu.linkonce.this_module, +33328 bytes in .evasive_spacer)
+[SPACERS] sp03 allocation_pad=33328
+instantiate-lp: spacer_template -> sp04 (.gnu.linkonce.this_module, +3440 bytes in .evasive_spacer)
+[SPACERS] sp04 allocation_pad=3440
+instantiate-lp: spacer_template -> sp05 (.gnu.linkonce.this_module, +28480 bytes in .evasive_spacer)
+[SPACERS] sp05 allocation_pad=28480
+instantiate-lp: spacer_template -> sp06 (.gnu.linkonce.this_module, +34144 bytes in .evasive_spacer)
+[SPACERS] sp06 allocation_pad=34144
+instantiate-lp: spacer_template -> sp07 (.gnu.linkonce.this_module, +46368 bytes in .evasive_spacer)
+[SPACERS] sp07 allocation_pad=46368
+[GEN_PADDING] lp_21 text_prefix_bytes=7552
+instantiate-lp: lp_runtime -> lp_21 (.gnu.linkonce.this_module, +7552 NOP bytes in .text)
+evasive-linux lp_21: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_21: new_func at ffffffffc03bbef6
+evasive-linux lp_21: entry_offset=0x1ef6
+evasive-linux lp_21: previous-generation probe prevalidated and DISABLED at ffffffffc03cc2b6
+livepatch: enabling patch 'lp_21'
+livepatch: 'lp_21': starting patching transition
+livepatch: 'lp_21': patching complete
+evasive-linux lp_21: HONEY-TRAP armed at ffffffffc03cc2b6; health ready
+evasive-linux lp_21: transition complete; GENERATION_READY
+[Gen 21] health name=lp_21 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+[RECLAIM] sp02 references-drained attempts=1
+[RECLAIM] sp03 references-drained attempts=1
+[RECLAIM] sp04 references-drained attempts=1
+[RECLAIM] sp05 references-drained attempts=1
+[RECLAIM] sp06 references-drained attempts=1
+[RECLAIM] sp07 references-drained attempts=1
+evasive-linux lp_21 — generation 21
+[Gen 21] placement: ffffffffc03bbef6
+evasive-linux lp_20: predecessor trap safely retired
+[RECLAIM] lp_19 references-drained attempts=1
+[RETIRE] lp_19 unloaded after lp_21 convergence
+[RESIDENT] live_generation_modules=2 current=lp_21 trapped_predecessor=lp_20
+[Gen 22] load lp_runtime.ko as lp_22.ko poison_addr=0xffffffffc03bbef6
+[SPACERS] generation=22 count=7
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +36064 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=36064
+instantiate-lp: spacer_template -> sp02 (.gnu.linkonce.this_module, +38640 bytes in .evasive_spacer)
+[SPACERS] sp02 allocation_pad=38640
+instantiate-lp: spacer_template -> sp03 (.gnu.linkonce.this_module, +16624 bytes in .evasive_spacer)
+[SPACERS] sp03 allocation_pad=16624
+instantiate-lp: spacer_template -> sp04 (.gnu.linkonce.this_module, +15904 bytes in .evasive_spacer)
+[SPACERS] sp04 allocation_pad=15904
+instantiate-lp: spacer_template -> sp05 (.gnu.linkonce.this_module, +44896 bytes in .evasive_spacer)
+[SPACERS] sp05 allocation_pad=44896
+instantiate-lp: spacer_template -> sp06 (.gnu.linkonce.this_module, +63120 bytes in .evasive_spacer)
+[SPACERS] sp06 allocation_pad=63120
+instantiate-lp: spacer_template -> sp07 (.gnu.linkonce.this_module, +11728 bytes in .evasive_spacer)
+[SPACERS] sp07 allocation_pad=11728
+[GEN_PADDING] lp_22 text_prefix_bytes=21248
+instantiate-lp: lp_runtime -> lp_22 (.gnu.linkonce.this_module, +21248 NOP bytes in .text)
+evasive-linux lp_22: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_22: new_func at ffffffffc03ee476
+evasive-linux lp_22: entry_offset=0x5476
+evasive-linux lp_22: previous-generation probe prevalidated and DISABLED at ffffffffc03bbef6
+livepatch: enabling patch 'lp_22'
+livepatch: 'lp_22': starting patching transition
+livepatch: 'lp_22': patching complete
+evasive-linux lp_22: HONEY-TRAP armed at ffffffffc03bbef6; health ready
+evasive-linux lp_22: transition complete; GENERATION_READY
+[Gen 22] health name=lp_22 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+[RECLAIM] sp02 references-drained attempts=1
+[RECLAIM] sp03 references-drained attempts=1
+[RECLAIM] sp04 references-drained attempts=1
+[RECLAIM] sp05 references-drained attempts=1
+[RECLAIM] sp06 references-drained attempts=1
+[RECLAIM] sp07 references-drained attempts=1
+evasive-linux lp_22 — generation 22
+[Gen 22] placement: ffffffffc03ee476
+evasive-linux lp_21: predecessor trap safely retired
+[RECLAIM] lp_20 references-drained attempts=1
+[RETIRE] lp_20 unloaded after lp_22 convergence
+[RESIDENT] live_generation_modules=2 current=lp_22 trapped_predecessor=lp_21
+[Gen 23] load lp_runtime.ko as lp_23.ko poison_addr=0xffffffffc03ee476
+[SPACERS] generation=23 count=3
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +50432 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=50432
+instantiate-lp: spacer_template -> sp02 (.gnu.linkonce.this_module, +62912 bytes in .evasive_spacer)
+[SPACERS] sp02 allocation_pad=62912
+instantiate-lp: spacer_template -> sp03 (.gnu.linkonce.this_module, +62112 bytes in .evasive_spacer)
+[SPACERS] sp03 allocation_pad=62112
+[GEN_PADDING] lp_23 text_prefix_bytes=58112
+instantiate-lp: lp_runtime -> lp_23 (.gnu.linkonce.this_module, +58112 NOP bytes in .text)
+evasive-linux lp_23: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_23: new_func at ffffffffc03ce476
+evasive-linux lp_23: entry_offset=0xe476
+evasive-linux lp_23: previous-generation probe prevalidated and DISABLED at ffffffffc03ee476
+livepatch: enabling patch 'lp_23'
+livepatch: 'lp_23': starting patching transition
+livepatch: 'lp_23': patching complete
+evasive-linux lp_23: HONEY-TRAP armed at ffffffffc03ee476; health ready
+evasive-linux lp_23: transition complete; GENERATION_READY
+[Gen 23] health name=lp_23 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+[RECLAIM] sp02 references-drained attempts=1
+[RECLAIM] sp03 references-drained attempts=1
+evasive-linux lp_23 — generation 23
+[Gen 23] placement: ffffffffc03ce476
+evasive-linux lp_22: predecessor trap safely retired
+[RECLAIM] lp_21 references-drained attempts=1
+[RETIRE] lp_21 unloaded after lp_23 convergence
+[RESIDENT] live_generation_modules=2 current=lp_23 trapped_predecessor=lp_22
+[Gen 24] load lp_runtime.ko as lp_24.ko poison_addr=0xffffffffc03ce476
+[SPACERS] generation=24 count=0
+[GEN_PADDING] lp_24 text_prefix_bytes=2112
+instantiate-lp: lp_runtime -> lp_24 (.gnu.linkonce.this_module, +2112 NOP bytes in .text)
+evasive-linux lp_24: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_24: new_func at ffffffffc03579b6
+evasive-linux lp_24: entry_offset=0x9b6
+evasive-linux lp_24: previous-generation probe prevalidated and DISABLED at ffffffffc03ce476
+livepatch: enabling patch 'lp_24'
+livepatch: 'lp_24': starting patching transition
+livepatch: 'lp_24': patching complete
+evasive-linux lp_24: HONEY-TRAP armed at ffffffffc03ce476; health ready
+evasive-linux lp_24: transition complete; GENERATION_READY
+[Gen 24] health name=lp_24 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+evasive-linux lp_24 — generation 24
+[Gen 24] placement: ffffffffc03579b6
+evasive-linux lp_23: predecessor trap safely retired
+[RECLAIM] lp_22 references-drained attempts=1
+[RETIRE] lp_22 unloaded after lp_24 convergence
+[RESIDENT] live_generation_modules=2 current=lp_24 trapped_predecessor=lp_23
+[Gen 25] load lp_runtime.ko as lp_25.ko poison_addr=0xffffffffc03579b6
+[SPACERS] generation=25 count=2
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +1536 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=1536
+instantiate-lp: spacer_template -> sp02 (.gnu.linkonce.this_module, +31664 bytes in .evasive_spacer)
+[SPACERS] sp02 allocation_pad=31664
+[GEN_PADDING] lp_25 text_prefix_bytes=31648
+instantiate-lp: lp_runtime -> lp_25 (.gnu.linkonce.this_module, +31648 NOP bytes in .text)
+evasive-linux lp_25: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_25: new_func at ffffffffc0384d16
+evasive-linux lp_25: entry_offset=0x7d16
+evasive-linux lp_25: previous-generation probe prevalidated and DISABLED at ffffffffc03579b6
+livepatch: enabling patch 'lp_25'
+livepatch: 'lp_25': starting patching transition
+livepatch: 'lp_25': patching complete
+evasive-linux lp_25: HONEY-TRAP armed at ffffffffc03579b6; health ready
+evasive-linux lp_25: transition complete; GENERATION_READY
+[Gen 25] health name=lp_25 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+[RECLAIM] sp02 references-drained attempts=1
+evasive-linux lp_25 — generation 25
+[Gen 25] placement: ffffffffc0384d16
+evasive-linux lp_24: predecessor trap safely retired
+[RECLAIM] lp_23 references-drained attempts=1
+[RETIRE] lp_23 unloaded after lp_25 convergence
+[RESIDENT] live_generation_modules=2 current=lp_25 trapped_predecessor=lp_24
+[Gen 26] load lp_runtime.ko as lp_26.ko poison_addr=0xffffffffc0384d16
+[SPACERS] generation=26 count=5
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +22464 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=22464
+instantiate-lp: spacer_template -> sp02 (.gnu.linkonce.this_module, +32384 bytes in .evasive_spacer)
+[SPACERS] sp02 allocation_pad=32384
+instantiate-lp: spacer_template -> sp03 (.gnu.linkonce.this_module, +35984 bytes in .evasive_spacer)
+[SPACERS] sp03 allocation_pad=35984
+instantiate-lp: spacer_template -> sp04 (.gnu.linkonce.this_module, +18272 bytes in .evasive_spacer)
+[SPACERS] sp04 allocation_pad=18272
+instantiate-lp: spacer_template -> sp05 (.gnu.linkonce.this_module, +28560 bytes in .evasive_spacer)
+[SPACERS] sp05 allocation_pad=28560
+[GEN_PADDING] lp_26 text_prefix_bytes=24576
+instantiate-lp: lp_runtime -> lp_26 (.gnu.linkonce.this_module, +24576 NOP bytes in .text)
+evasive-linux lp_26: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_26: new_func at ffffffffc03c4176
+evasive-linux lp_26: entry_offset=0x6176
+evasive-linux lp_26: previous-generation probe prevalidated and DISABLED at ffffffffc0384d16
+livepatch: enabling patch 'lp_26'
+livepatch: 'lp_26': starting patching transition
+livepatch: 'lp_26': patching complete
+evasive-linux lp_26: HONEY-TRAP armed at ffffffffc0384d16; health ready
+evasive-linux lp_26: transition complete; GENERATION_READY
+[Gen 26] health name=lp_26 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+[RECLAIM] sp02 references-drained attempts=1
+[RECLAIM] sp03 references-drained attempts=1
+[RECLAIM] sp04 references-drained attempts=1
+[RECLAIM] sp05 references-drained attempts=1
+evasive-linux lp_26 — generation 26
+[Gen 26] placement: ffffffffc03c4176
+evasive-linux lp_25: predecessor trap safely retired
+[RECLAIM] lp_24 references-drained attempts=1
+[RETIRE] lp_24 unloaded after lp_26 convergence
+[RESIDENT] live_generation_modules=2 current=lp_26 trapped_predecessor=lp_25
+[Gen 27] load lp_runtime.ko as lp_27.ko poison_addr=0xffffffffc03c4176
+[SPACERS] generation=27 count=5
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +63904 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=63904
+instantiate-lp: spacer_template -> sp02 (.gnu.linkonce.this_module, +52896 bytes in .evasive_spacer)
+[SPACERS] sp02 allocation_pad=52896
+instantiate-lp: spacer_template -> sp03 (.gnu.linkonce.this_module, +17440 bytes in .evasive_spacer)
+[SPACERS] sp03 allocation_pad=17440
+instantiate-lp: spacer_template -> sp04 (.gnu.linkonce.this_module, +49920 bytes in .evasive_spacer)
+[SPACERS] sp04 allocation_pad=49920
+instantiate-lp: spacer_template -> sp05 (.gnu.linkonce.this_module, +52960 bytes in .evasive_spacer)
+[SPACERS] sp05 allocation_pad=52960
+[GEN_PADDING] lp_27 text_prefix_bytes=48208
+instantiate-lp: lp_runtime -> lp_27 (.gnu.linkonce.this_module, +48208 NOP bytes in .text)
+evasive-linux lp_27: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_27: new_func at ffffffffc03e8dc6
+evasive-linux lp_27: entry_offset=0xbdc6
+evasive-linux lp_27: previous-generation probe prevalidated and DISABLED at ffffffffc03c4176
+livepatch: enabling patch 'lp_27'
+livepatch: 'lp_27': starting patching transition
+livepatch: 'lp_27': patching complete
+evasive-linux lp_27: HONEY-TRAP armed at ffffffffc03c4176; health ready
+evasive-linux lp_27: transition complete; GENERATION_READY
+[Gen 27] health name=lp_27 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+[RECLAIM] sp02 references-drained attempts=1
+[RECLAIM] sp03 references-drained attempts=1
+[RECLAIM] sp04 references-drained attempts=1
+[RECLAIM] sp05 references-drained attempts=1
+evasive-linux lp_27 — generation 27
+[Gen 27] placement: ffffffffc03e8dc6
+evasive-linux lp_26: predecessor trap safely retired
+[RECLAIM] lp_25 references-drained attempts=1
+[RETIRE] lp_25 unloaded after lp_27 convergence
+[RESIDENT] live_generation_modules=2 current=lp_27 trapped_predecessor=lp_26
+[Gen 28] load lp_runtime.ko as lp_28.ko poison_addr=0xffffffffc03e8dc6
+[SPACERS] generation=28 count=3
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +59440 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=59440
+instantiate-lp: spacer_template -> sp02 (.gnu.linkonce.this_module, +48528 bytes in .evasive_spacer)
+[SPACERS] sp02 allocation_pad=48528
+instantiate-lp: spacer_template -> sp03 (.gnu.linkonce.this_module, +34080 bytes in .evasive_spacer)
+[SPACERS] sp03 allocation_pad=34080
+[GEN_PADDING] lp_28 text_prefix_bytes=43440
+instantiate-lp: lp_runtime -> lp_28 (.gnu.linkonce.this_module, +43440 NOP bytes in .text)
+evasive-linux lp_28: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_28: new_func at ffffffffc03adb26
+evasive-linux lp_28: entry_offset=0xab26
+evasive-linux lp_28: previous-generation probe prevalidated and DISABLED at ffffffffc03e8dc6
+livepatch: enabling patch 'lp_28'
+livepatch: 'lp_28': starting patching transition
+livepatch: 'lp_28': patching complete
+evasive-linux lp_28: HONEY-TRAP armed at ffffffffc03e8dc6; health ready
+evasive-linux lp_28: transition complete; GENERATION_READY
+[Gen 28] health name=lp_28 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+[RECLAIM] sp02 references-drained attempts=1
+[RECLAIM] sp03 references-drained attempts=1
+evasive-linux lp_28 — generation 28
+[Gen 28] placement: ffffffffc03adb26
+evasive-linux lp_27: predecessor trap safely retired
+[RECLAIM] lp_26 references-drained attempts=1
+[RETIRE] lp_26 unloaded after lp_28 convergence
+[RESIDENT] live_generation_modules=2 current=lp_28 trapped_predecessor=lp_27
+[Gen 29] load lp_runtime.ko as lp_29.ko poison_addr=0xffffffffc03adb26
+[SPACERS] generation=29 count=7
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +33600 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=33600
+instantiate-lp: spacer_template -> sp02 (.gnu.linkonce.this_module, +60800 bytes in .evasive_spacer)
+[SPACERS] sp02 allocation_pad=60800
+instantiate-lp: spacer_template -> sp03 (.gnu.linkonce.this_module, +35728 bytes in .evasive_spacer)
+[SPACERS] sp03 allocation_pad=35728
+instantiate-lp: spacer_template -> sp04 (.gnu.linkonce.this_module, +17696 bytes in .evasive_spacer)
+[SPACERS] sp04 allocation_pad=17696
+instantiate-lp: spacer_template -> sp05 (.gnu.linkonce.this_module, +59728 bytes in .evasive_spacer)
+[SPACERS] sp05 allocation_pad=59728
+instantiate-lp: spacer_template -> sp06 (.gnu.linkonce.this_module, +40032 bytes in .evasive_spacer)
+[SPACERS] sp06 allocation_pad=40032
+instantiate-lp: spacer_template -> sp07 (.gnu.linkonce.this_module, +42976 bytes in .evasive_spacer)
+[SPACERS] sp07 allocation_pad=42976
+[GEN_PADDING] lp_29 text_prefix_bytes=32960
+instantiate-lp: lp_runtime -> lp_29 (.gnu.linkonce.this_module, +32960 NOP bytes in .text)
+evasive-linux lp_29: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_29: new_func at ffffffffc0408236
+evasive-linux lp_29: entry_offset=0x8236
+evasive-linux lp_29: previous-generation probe prevalidated and DISABLED at ffffffffc03adb26
+livepatch: enabling patch 'lp_29'
+livepatch: 'lp_29': starting patching transition
+livepatch: 'lp_29': patching complete
+evasive-linux lp_29: HONEY-TRAP armed at ffffffffc03adb26; health ready
+evasive-linux lp_29: transition complete; GENERATION_READY
+[Gen 29] health name=lp_29 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+[RECLAIM] sp02 references-drained attempts=1
+[RECLAIM] sp03 references-drained attempts=1
+[RECLAIM] sp04 references-drained attempts=1
+[RECLAIM] sp05 references-drained attempts=1
+[RECLAIM] sp06 references-drained attempts=1
+[RECLAIM] sp07 references-drained attempts=1
+evasive-linux lp_29 — generation 29
+[Gen 29] placement: ffffffffc0408236
+evasive-linux lp_28: predecessor trap safely retired
+[RECLAIM] lp_27 references-drained attempts=1
+[RETIRE] lp_27 unloaded after lp_29 convergence
+[RESIDENT] live_generation_modules=2 current=lp_29 trapped_predecessor=lp_28
+[Gen 30] load lp_runtime.ko as lp_30.ko poison_addr=0xffffffffc0408236
+[SPACERS] generation=30 count=2
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +64640 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=64640
+instantiate-lp: spacer_template -> sp02 (.gnu.linkonce.this_module, +29792 bytes in .evasive_spacer)
+[SPACERS] sp02 allocation_pad=29792
+[GEN_PADDING] lp_30 text_prefix_bytes=25280
+instantiate-lp: lp_runtime -> lp_30 (.gnu.linkonce.this_module, +25280 NOP bytes in .text)
+evasive-linux lp_30: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_30: new_func at ffffffffc038a436
+evasive-linux lp_30: entry_offset=0x6436
+evasive-linux lp_30: previous-generation probe prevalidated and DISABLED at ffffffffc0408236
+livepatch: enabling patch 'lp_30'
+livepatch: 'lp_30': starting patching transition
+livepatch: 'lp_30': patching complete
+evasive-linux lp_30: HONEY-TRAP armed at ffffffffc0408236; health ready
+evasive-linux lp_30: transition complete; GENERATION_READY
+[Gen 30] health name=lp_30 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+[RECLAIM] sp02 references-drained attempts=1
+evasive-linux lp_30 — generation 30
+[Gen 30] placement: ffffffffc038a436
+evasive-linux lp_29: predecessor trap safely retired
+[RECLAIM] lp_28 references-drained attempts=1
+[RETIRE] lp_28 unloaded after lp_30 convergence
+[RESIDENT] live_generation_modules=2 current=lp_30 trapped_predecessor=lp_29
+[Gen 31] load lp_runtime.ko as lp_31.ko poison_addr=0xffffffffc038a436
+[SPACERS] generation=31 count=4
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +29280 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=29280
+instantiate-lp: spacer_template -> sp02 (.gnu.linkonce.this_module, +10352 bytes in .evasive_spacer)
+[SPACERS] sp02 allocation_pad=10352
+instantiate-lp: spacer_template -> sp03 (.gnu.linkonce.this_module, +32720 bytes in .evasive_spacer)
+[SPACERS] sp03 allocation_pad=32720
+instantiate-lp: spacer_template -> sp04 (.gnu.linkonce.this_module, +56592 bytes in .evasive_spacer)
+[SPACERS] sp04 allocation_pad=56592
+[GEN_PADDING] lp_31 text_prefix_bytes=1312
+instantiate-lp: lp_runtime -> lp_31 (.gnu.linkonce.this_module, +1312 NOP bytes in .text)
+evasive-linux lp_31: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_31: new_func at ffffffffc0381696
+evasive-linux lp_31: entry_offset=0x696
+evasive-linux lp_31: previous-generation probe prevalidated and DISABLED at ffffffffc038a436
+livepatch: enabling patch 'lp_31'
+livepatch: 'lp_31': starting patching transition
+livepatch: 'lp_31': patching complete
+evasive-linux lp_31: HONEY-TRAP armed at ffffffffc038a436; health ready
+evasive-linux lp_31: transition complete; GENERATION_READY
+[Gen 31] health name=lp_31 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+[RECLAIM] sp02 references-drained attempts=1
+[RECLAIM] sp03 references-drained attempts=1
+[RECLAIM] sp04 references-drained attempts=1
+evasive-linux lp_31 — generation 31
+[Gen 31] placement: ffffffffc0381696
+evasive-linux lp_30: predecessor trap safely retired
+[RECLAIM] lp_29 references-drained attempts=1
+[RETIRE] lp_29 unloaded after lp_31 convergence
+[RESIDENT] live_generation_modules=2 current=lp_31 trapped_predecessor=lp_30
+[Gen 32] load lp_runtime.ko as lp_32.ko poison_addr=0xffffffffc0381696
+[SPACERS] generation=32 count=3
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +15072 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=15072
+instantiate-lp: spacer_template -> sp02 (.gnu.linkonce.this_module, +26592 bytes in .evasive_spacer)
+[SPACERS] sp02 allocation_pad=26592
+instantiate-lp: spacer_template -> sp03 (.gnu.linkonce.this_module, +55792 bytes in .evasive_spacer)
+[SPACERS] sp03 allocation_pad=55792
+[GEN_PADDING] lp_32 text_prefix_bytes=41680
+instantiate-lp: lp_runtime -> lp_32 (.gnu.linkonce.this_module, +41680 NOP bytes in .text)
+evasive-linux lp_32: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_32: new_func at ffffffffc03bc446
+evasive-linux lp_32: entry_offset=0xa446
+evasive-linux lp_32: previous-generation probe prevalidated and DISABLED at ffffffffc0381696
+livepatch: enabling patch 'lp_32'
+livepatch: 'lp_32': starting patching transition
+livepatch: 'lp_32': patching complete
+evasive-linux lp_32: HONEY-TRAP armed at ffffffffc0381696; health ready
+evasive-linux lp_32: transition complete; GENERATION_READY
+[Gen 32] health name=lp_32 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+[RECLAIM] sp02 references-drained attempts=1
+[RECLAIM] sp03 references-drained attempts=1
+evasive-linux lp_32 — generation 32
+[Gen 32] placement: ffffffffc03bc446
+evasive-linux lp_31: predecessor trap safely retired
+[RECLAIM] lp_30 references-drained attempts=1
+[RETIRE] lp_30 unloaded after lp_32 convergence
+[RESIDENT] live_generation_modules=2 current=lp_32 trapped_predecessor=lp_31
+[Gen 33] load lp_runtime.ko as lp_33.ko poison_addr=0xffffffffc03bc446
+[SPACERS] generation=33 count=4
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +1104 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=1104
+instantiate-lp: spacer_template -> sp02 (.gnu.linkonce.this_module, +42464 bytes in .evasive_spacer)
+[SPACERS] sp02 allocation_pad=42464
+instantiate-lp: spacer_template -> sp03 (.gnu.linkonce.this_module, +33456 bytes in .evasive_spacer)
+[SPACERS] sp03 allocation_pad=33456
+instantiate-lp: spacer_template -> sp04 (.gnu.linkonce.this_module, +37568 bytes in .evasive_spacer)
+[SPACERS] sp04 allocation_pad=37568
+[GEN_PADDING] lp_33 text_prefix_bytes=49760
+instantiate-lp: lp_runtime -> lp_33 (.gnu.linkonce.this_module, +49760 NOP bytes in .text)
+evasive-linux lp_33: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_33: new_func at ffffffffc03ca3d6
+evasive-linux lp_33: entry_offset=0xc3d6
+evasive-linux lp_33: previous-generation probe prevalidated and DISABLED at ffffffffc03bc446
+livepatch: enabling patch 'lp_33'
+livepatch: 'lp_33': starting patching transition
+livepatch: 'lp_33': patching complete
+evasive-linux lp_33: HONEY-TRAP armed at ffffffffc03bc446; health ready
+evasive-linux lp_33: transition complete; GENERATION_READY
+[Gen 33] health name=lp_33 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+[RECLAIM] sp02 references-drained attempts=1
+[RECLAIM] sp03 references-drained attempts=1
+[RECLAIM] sp04 references-drained attempts=1
+evasive-linux lp_33 — generation 33
+[Gen 33] placement: ffffffffc03ca3d6
+evasive-linux lp_32: predecessor trap safely retired
+[RECLAIM] lp_31 references-drained attempts=1
+[RETIRE] lp_31 unloaded after lp_33 convergence
+[RESIDENT] live_generation_modules=2 current=lp_33 trapped_predecessor=lp_32
+[Gen 34] load lp_runtime.ko as lp_34.ko poison_addr=0xffffffffc03ca3d6
+[SPACERS] generation=34 count=1
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +7408 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=7408
+[GEN_PADDING] lp_34 text_prefix_bytes=39040
+instantiate-lp: lp_runtime -> lp_34 (.gnu.linkonce.this_module, +39040 NOP bytes in .text)
+evasive-linux lp_34: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_34: new_func at ffffffffc036e9f6
+evasive-linux lp_34: entry_offset=0x99f6
+evasive-linux lp_34: previous-generation probe prevalidated and DISABLED at ffffffffc03ca3d6
+livepatch: enabling patch 'lp_34'
+livepatch: 'lp_34': starting patching transition
+livepatch: 'lp_34': patching complete
+evasive-linux lp_34: HONEY-TRAP armed at ffffffffc03ca3d6; health ready
+evasive-linux lp_34: transition complete; GENERATION_READY
+[Gen 34] health name=lp_34 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+evasive-linux lp_34 — generation 34
+[Gen 34] placement: ffffffffc036e9f6
+evasive-linux lp_33: predecessor trap safely retired
+[RECLAIM] lp_32 references-drained attempts=1
+[RETIRE] lp_32 unloaded after lp_34 convergence
+[RESIDENT] live_generation_modules=2 current=lp_34 trapped_predecessor=lp_33
+[Gen 35] load lp_runtime.ko as lp_35.ko poison_addr=0xffffffffc036e9f6
+[SPACERS] generation=35 count=8
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +22640 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=22640
+instantiate-lp: spacer_template -> sp02 (.gnu.linkonce.this_module, +5280 bytes in .evasive_spacer)
+[SPACERS] sp02 allocation_pad=5280
+instantiate-lp: spacer_template -> sp03 (.gnu.linkonce.this_module, +27280 bytes in .evasive_spacer)
+[SPACERS] sp03 allocation_pad=27280
+instantiate-lp: spacer_template -> sp04 (.gnu.linkonce.this_module, +42352 bytes in .evasive_spacer)
+[SPACERS] sp04 allocation_pad=42352
+instantiate-lp: spacer_template -> sp05 (.gnu.linkonce.this_module, +28768 bytes in .evasive_spacer)
+[SPACERS] sp05 allocation_pad=28768
+instantiate-lp: spacer_template -> sp06 (.gnu.linkonce.this_module, +4304 bytes in .evasive_spacer)
+[SPACERS] sp06 allocation_pad=4304
+instantiate-lp: spacer_template -> sp07 (.gnu.linkonce.this_module, +45120 bytes in .evasive_spacer)
+[SPACERS] sp07 allocation_pad=45120
+instantiate-lp: spacer_template -> sp08 (.gnu.linkonce.this_module, +23888 bytes in .evasive_spacer)
+[SPACERS] sp08 allocation_pad=23888
+[GEN_PADDING] lp_35 text_prefix_bytes=26080
+instantiate-lp: lp_runtime -> lp_35 (.gnu.linkonce.this_module, +26080 NOP bytes in .text)
+evasive-linux lp_35: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_35: new_func at ffffffffc03f0756
+evasive-linux lp_35: entry_offset=0x6756
+evasive-linux lp_35: previous-generation probe prevalidated and DISABLED at ffffffffc036e9f6
+livepatch: enabling patch 'lp_35'
+livepatch: 'lp_35': starting patching transition
+livepatch: 'lp_35': patching complete
+evasive-linux lp_35: HONEY-TRAP armed at ffffffffc036e9f6; health ready
+evasive-linux lp_35: transition complete; GENERATION_READY
+[Gen 35] health name=lp_35 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+[RECLAIM] sp02 references-drained attempts=1
+[RECLAIM] sp03 references-drained attempts=1
+[RECLAIM] sp04 references-drained attempts=1
+[RECLAIM] sp05 references-drained attempts=1
+[RECLAIM] sp06 references-drained attempts=1
+[RECLAIM] sp07 references-drained attempts=1
+[RECLAIM] sp08 references-drained attempts=1
+evasive-linux lp_35 — generation 35
+[Gen 35] placement: ffffffffc03f0756
+evasive-linux lp_34: predecessor trap safely retired
+[RECLAIM] lp_33 references-drained attempts=1
+[RETIRE] lp_33 unloaded after lp_35 convergence
+[RESIDENT] live_generation_modules=2 current=lp_35 trapped_predecessor=lp_34
+[Gen 36] load lp_runtime.ko as lp_36.ko poison_addr=0xffffffffc03f0756
+[SPACERS] generation=36 count=3
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +42128 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=42128
+instantiate-lp: spacer_template -> sp02 (.gnu.linkonce.this_module, +25808 bytes in .evasive_spacer)
+[SPACERS] sp02 allocation_pad=25808
+instantiate-lp: spacer_template -> sp03 (.gnu.linkonce.this_module, +38672 bytes in .evasive_spacer)
+[SPACERS] sp03 allocation_pad=38672
+[GEN_PADDING] lp_36 text_prefix_bytes=33280
+instantiate-lp: lp_runtime -> lp_36 (.gnu.linkonce.this_module, +33280 NOP bytes in .text)
+evasive-linux lp_36: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_36: new_func at ffffffffc03ab376
+evasive-linux lp_36: entry_offset=0x8376
+evasive-linux lp_36: previous-generation probe prevalidated and DISABLED at ffffffffc03f0756
+livepatch: enabling patch 'lp_36'
+livepatch: 'lp_36': starting patching transition
+livepatch: 'lp_36': patching complete
+evasive-linux lp_36: HONEY-TRAP armed at ffffffffc03f0756; health ready
+evasive-linux lp_36: transition complete; GENERATION_READY
+[Gen 36] health name=lp_36 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+[RECLAIM] sp02 references-drained attempts=1
+[RECLAIM] sp03 references-drained attempts=1
+evasive-linux lp_36 — generation 36
+[Gen 36] placement: ffffffffc03ab376
+evasive-linux lp_35: predecessor trap safely retired
+[RECLAIM] lp_34 references-drained attempts=1
+[RETIRE] lp_34 unloaded after lp_36 convergence
+[RESIDENT] live_generation_modules=2 current=lp_36 trapped_predecessor=lp_35
+[Gen 37] load lp_runtime.ko as lp_37.ko poison_addr=0xffffffffc03ab376
+[SPACERS] generation=37 count=4
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +40416 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=40416
+instantiate-lp: spacer_template -> sp02 (.gnu.linkonce.this_module, +49696 bytes in .evasive_spacer)
+[SPACERS] sp02 allocation_pad=49696
+instantiate-lp: spacer_template -> sp03 (.gnu.linkonce.this_module, +14144 bytes in .evasive_spacer)
+[SPACERS] sp03 allocation_pad=14144
+instantiate-lp: spacer_template -> sp04 (.gnu.linkonce.this_module, +21520 bytes in .evasive_spacer)
+[SPACERS] sp04 allocation_pad=21520
+[GEN_PADDING] lp_37 text_prefix_bytes=736
+instantiate-lp: lp_runtime -> lp_37 (.gnu.linkonce.this_module, +736 NOP bytes in .text)
+evasive-linux lp_37: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_37: new_func at ffffffffc03ad456
+evasive-linux lp_37: entry_offset=0x456
+evasive-linux lp_37: previous-generation probe prevalidated and DISABLED at ffffffffc03ab376
+livepatch: enabling patch 'lp_37'
+livepatch: 'lp_37': starting patching transition
+livepatch: 'lp_37': patching complete
+evasive-linux lp_37: HONEY-TRAP armed at ffffffffc03ab376; health ready
+evasive-linux lp_37: transition complete; GENERATION_READY
+[Gen 37] health name=lp_37 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+[RECLAIM] sp02 references-drained attempts=1
+[RECLAIM] sp03 references-drained attempts=1
+[RECLAIM] sp04 references-drained attempts=1
+evasive-linux lp_37 — generation 37
+[Gen 37] placement: ffffffffc03ad456
+evasive-linux lp_36: predecessor trap safely retired
+[RECLAIM] lp_35 references-drained attempts=1
+[RETIRE] lp_35 unloaded after lp_37 convergence
+[RESIDENT] live_generation_modules=2 current=lp_37 trapped_predecessor=lp_36
+[Gen 38] load lp_runtime.ko as lp_38.ko poison_addr=0xffffffffc03ad456
+[SPACERS] generation=38 count=8
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +22336 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=22336
+instantiate-lp: spacer_template -> sp02 (.gnu.linkonce.this_module, +62800 bytes in .evasive_spacer)
+[SPACERS] sp02 allocation_pad=62800
+instantiate-lp: spacer_template -> sp03 (.gnu.linkonce.this_module, +24448 bytes in .evasive_spacer)
+[SPACERS] sp03 allocation_pad=24448
+instantiate-lp: spacer_template -> sp04 (.gnu.linkonce.this_module, +48016 bytes in .evasive_spacer)
+[SPACERS] sp04 allocation_pad=48016
+instantiate-lp: spacer_template -> sp05 (.gnu.linkonce.this_module, +19248 bytes in .evasive_spacer)
+[SPACERS] sp05 allocation_pad=19248
+instantiate-lp: spacer_template -> sp06 (.gnu.linkonce.this_module, +7680 bytes in .evasive_spacer)
+[SPACERS] sp06 allocation_pad=7680
+instantiate-lp: spacer_template -> sp07 (.gnu.linkonce.this_module, +36768 bytes in .evasive_spacer)
+[SPACERS] sp07 allocation_pad=36768
+instantiate-lp: spacer_template -> sp08 (.gnu.linkonce.this_module, +15104 bytes in .evasive_spacer)
+[SPACERS] sp08 allocation_pad=15104
+[GEN_PADDING] lp_38 text_prefix_bytes=10528
+instantiate-lp: lp_runtime -> lp_38 (.gnu.linkonce.this_module, +10528 NOP bytes in .text)
+evasive-linux lp_38: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_38: new_func at ffffffffc03f1a96
+evasive-linux lp_38: entry_offset=0x2a96
+evasive-linux lp_38: previous-generation probe prevalidated and DISABLED at ffffffffc03ad456
+livepatch: enabling patch 'lp_38'
+livepatch: 'lp_38': starting patching transition
+livepatch: 'lp_38': patching complete
+evasive-linux lp_38: HONEY-TRAP armed at ffffffffc03ad456; health ready
+evasive-linux lp_38: transition complete; GENERATION_READY
+[Gen 38] health name=lp_38 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+[RECLAIM] sp02 references-drained attempts=1
+[RECLAIM] sp03 references-drained attempts=1
+[RECLAIM] sp04 references-drained attempts=1
+[RECLAIM] sp05 references-drained attempts=1
+[RECLAIM] sp06 references-drained attempts=1
+[RECLAIM] sp07 references-drained attempts=1
+[RECLAIM] sp08 references-drained attempts=1
+evasive-linux lp_38 — generation 38
+[Gen 38] placement: ffffffffc03f1a96
+evasive-linux lp_37: predecessor trap safely retired
+[RECLAIM] lp_36 references-drained attempts=1
+[RETIRE] lp_36 unloaded after lp_38 convergence
+[RESIDENT] live_generation_modules=2 current=lp_38 trapped_predecessor=lp_37
+[Gen 39] load lp_runtime.ko as lp_39.ko poison_addr=0xffffffffc03f1a96
+[SPACERS] generation=39 count=3
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +1184 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=1184
+instantiate-lp: spacer_template -> sp02 (.gnu.linkonce.this_module, +34432 bytes in .evasive_spacer)
+[SPACERS] sp02 allocation_pad=34432
+instantiate-lp: spacer_template -> sp03 (.gnu.linkonce.this_module, +34480 bytes in .evasive_spacer)
+[SPACERS] sp03 allocation_pad=34480
+[GEN_PADDING] lp_39 text_prefix_bytes=42448
+instantiate-lp: lp_runtime -> lp_39 (.gnu.linkonce.this_module, +42448 NOP bytes in .text)
+evasive-linux lp_39: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_39: new_func at ffffffffc038d746
+evasive-linux lp_39: entry_offset=0xa746
+evasive-linux lp_39: previous-generation probe prevalidated and DISABLED at ffffffffc03f1a96
+livepatch: enabling patch 'lp_39'
+livepatch: 'lp_39': starting patching transition
+livepatch: 'lp_39': patching complete
+evasive-linux lp_39: HONEY-TRAP armed at ffffffffc03f1a96; health ready
+evasive-linux lp_39: transition complete; GENERATION_READY
+[Gen 39] health name=lp_39 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+[RECLAIM] sp02 references-drained attempts=1
+[RECLAIM] sp03 references-drained attempts=1
+evasive-linux lp_39 — generation 39
+[Gen 39] placement: ffffffffc038d746
+evasive-linux lp_38: predecessor trap safely retired
+[RECLAIM] lp_37 references-drained attempts=1
+[RETIRE] lp_37 unloaded after lp_39 convergence
+[RESIDENT] live_generation_modules=2 current=lp_39 trapped_predecessor=lp_38
+[Gen 40] load lp_runtime.ko as lp_40.ko poison_addr=0xffffffffc038d746
+[SPACERS] generation=40 count=5
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +9552 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=9552
+instantiate-lp: spacer_template -> sp02 (.gnu.linkonce.this_module, +336 bytes in .evasive_spacer)
+[SPACERS] sp02 allocation_pad=336
+instantiate-lp: spacer_template -> sp03 (.gnu.linkonce.this_module, +49504 bytes in .evasive_spacer)
+[SPACERS] sp03 allocation_pad=49504
+instantiate-lp: spacer_template -> sp04 (.gnu.linkonce.this_module, +11280 bytes in .evasive_spacer)
+[SPACERS] sp04 allocation_pad=11280
+instantiate-lp: spacer_template -> sp05 (.gnu.linkonce.this_module, +63968 bytes in .evasive_spacer)
+[SPACERS] sp05 allocation_pad=63968
+[GEN_PADDING] lp_40 text_prefix_bytes=48864
+instantiate-lp: lp_runtime -> lp_40 (.gnu.linkonce.this_module, +48864 NOP bytes in .text)
+evasive-linux lp_40: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_40: new_func at ffffffffc03c8056
+evasive-linux lp_40: entry_offset=0xc056
+evasive-linux lp_40: previous-generation probe prevalidated and DISABLED at ffffffffc038d746
+livepatch: enabling patch 'lp_40'
+livepatch: 'lp_40': starting patching transition
+livepatch: 'lp_40': patching complete
+evasive-linux lp_40: HONEY-TRAP armed at ffffffffc038d746; health ready
+evasive-linux lp_40: transition complete; GENERATION_READY
+[Gen 40] health name=lp_40 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+[RECLAIM] sp02 references-drained attempts=1
+[RECLAIM] sp03 references-drained attempts=1
+[RECLAIM] sp04 references-drained attempts=1
+[RECLAIM] sp05 references-drained attempts=1
+evasive-linux lp_40 — generation 40
+[Gen 40] placement: ffffffffc03c8056
+evasive-linux lp_39: predecessor trap safely retired
+[RECLAIM] lp_38 references-drained attempts=1
+[RETIRE] lp_38 unloaded after lp_40 convergence
+[RESIDENT] live_generation_modules=2 current=lp_40 trapped_predecessor=lp_39
+[Gen 41] load lp_runtime.ko as lp_41.ko poison_addr=0xffffffffc03c8056
+[SPACERS] generation=41 count=5
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +62160 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=62160
+instantiate-lp: spacer_template -> sp02 (.gnu.linkonce.this_module, +39360 bytes in .evasive_spacer)
+[SPACERS] sp02 allocation_pad=39360
+instantiate-lp: spacer_template -> sp03 (.gnu.linkonce.this_module, +1504 bytes in .evasive_spacer)
+[SPACERS] sp03 allocation_pad=1504
+instantiate-lp: spacer_template -> sp04 (.gnu.linkonce.this_module, +5168 bytes in .evasive_spacer)
+[SPACERS] sp04 allocation_pad=5168
+instantiate-lp: spacer_template -> sp05 (.gnu.linkonce.this_module, +32992 bytes in .evasive_spacer)
+[SPACERS] sp05 allocation_pad=32992
+[GEN_PADDING] lp_41 text_prefix_bytes=27776
+instantiate-lp: lp_runtime -> lp_41 (.gnu.linkonce.this_module, +27776 NOP bytes in .text)
+evasive-linux lp_41: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_41: new_func at ffffffffc03d4df6
+evasive-linux lp_41: entry_offset=0x6df6
+evasive-linux lp_41: previous-generation probe prevalidated and DISABLED at ffffffffc03c8056
+livepatch: enabling patch 'lp_41'
+livepatch: 'lp_41': starting patching transition
+livepatch: 'lp_41': patching complete
+evasive-linux lp_41: HONEY-TRAP armed at ffffffffc03c8056; health ready
+evasive-linux lp_41: transition complete; GENERATION_READY
+[Gen 41] health name=lp_41 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+[RECLAIM] sp02 references-drained attempts=1
+[RECLAIM] sp03 references-drained attempts=1
+[RECLAIM] sp04 references-drained attempts=1
+[RECLAIM] sp05 references-drained attempts=1
+evasive-linux lp_41 — generation 41
+[Gen 41] placement: ffffffffc03d4df6
+evasive-linux lp_40: predecessor trap safely retired
+[RECLAIM] lp_39 references-drained attempts=1
+[RETIRE] lp_39 unloaded after lp_41 convergence
+[RESIDENT] live_generation_modules=2 current=lp_41 trapped_predecessor=lp_40
+[Gen 42] load lp_runtime.ko as lp_42.ko poison_addr=0xffffffffc03d4df6
+[SPACERS] generation=42 count=2
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +61600 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=61600
+instantiate-lp: spacer_template -> sp02 (.gnu.linkonce.this_module, +19472 bytes in .evasive_spacer)
+[SPACERS] sp02 allocation_pad=19472
+[GEN_PADDING] lp_42 text_prefix_bytes=54400
+instantiate-lp: lp_runtime -> lp_42 (.gnu.linkonce.this_module, +54400 NOP bytes in .text)
+evasive-linux lp_42: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_42: new_func at ffffffffc03975f6
+evasive-linux lp_42: entry_offset=0xd5f6
+evasive-linux lp_42: previous-generation probe prevalidated and DISABLED at ffffffffc03d4df6
+livepatch: enabling patch 'lp_42'
+livepatch: 'lp_42': starting patching transition
+livepatch: 'lp_42': patching complete
+evasive-linux lp_42: HONEY-TRAP armed at ffffffffc03d4df6; health ready
+evasive-linux lp_42: transition complete; GENERATION_READY
+[Gen 42] health name=lp_42 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+[RECLAIM] sp02 references-drained attempts=1
+evasive-linux lp_42 — generation 42
+[Gen 42] placement: ffffffffc03975f6
+evasive-linux lp_41: predecessor trap safely retired
+[RECLAIM] lp_40 references-drained attempts=1
+[RETIRE] lp_40 unloaded after lp_42 convergence
+[RESIDENT] live_generation_modules=2 current=lp_42 trapped_predecessor=lp_41
+[Gen 43] load lp_runtime.ko as lp_43.ko poison_addr=0xffffffffc03975f6
+[SPACERS] generation=43 count=0
+[GEN_PADDING] lp_43 text_prefix_bytes=26912
+instantiate-lp: lp_runtime -> lp_43 (.gnu.linkonce.this_module, +26912 NOP bytes in .text)
+evasive-linux lp_43: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_43: new_func at ffffffffc0371a96
+evasive-linux lp_43: entry_offset=0x6a96
+evasive-linux lp_43: previous-generation probe prevalidated and DISABLED at ffffffffc03975f6
+livepatch: enabling patch 'lp_43'
+livepatch: 'lp_43': starting patching transition
+livepatch: 'lp_43': patching complete
+evasive-linux lp_43: HONEY-TRAP armed at ffffffffc03975f6; health ready
+evasive-linux lp_43: transition complete; GENERATION_READY
+[Gen 43] health name=lp_43 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+evasive-linux lp_43 — generation 43
+[Gen 43] placement: ffffffffc0371a96
+evasive-linux lp_42: predecessor trap safely retired
+[RECLAIM] lp_41 references-drained attempts=1
+[RETIRE] lp_41 unloaded after lp_43 convergence
+[RESIDENT] live_generation_modules=2 current=lp_43 trapped_predecessor=lp_42
+[Gen 44] load lp_runtime.ko as lp_44.ko poison_addr=0xffffffffc0371a96
+[SPACERS] generation=44 count=3
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +19760 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=19760
+instantiate-lp: spacer_template -> sp02 (.gnu.linkonce.this_module, +25552 bytes in .evasive_spacer)
+[SPACERS] sp02 allocation_pad=25552
+instantiate-lp: spacer_template -> sp03 (.gnu.linkonce.this_module, +48208 bytes in .evasive_spacer)
+[SPACERS] sp03 allocation_pad=48208
+[GEN_PADDING] lp_44 text_prefix_bytes=33312
+instantiate-lp: lp_runtime -> lp_44 (.gnu.linkonce.this_module, +33312 NOP bytes in .text)
+evasive-linux lp_44: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_44: new_func at ffffffffc03bb396
+evasive-linux lp_44: entry_offset=0x8396
+evasive-linux lp_44: previous-generation probe prevalidated and DISABLED at ffffffffc0371a96
+livepatch: enabling patch 'lp_44'
+livepatch: 'lp_44': starting patching transition
+livepatch: 'lp_44': patching complete
+evasive-linux lp_44: HONEY-TRAP armed at ffffffffc0371a96; health ready
+evasive-linux lp_44: transition complete; GENERATION_READY
+[Gen 44] health name=lp_44 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+[RECLAIM] sp02 references-drained attempts=1
+[RECLAIM] sp03 references-drained attempts=1
+evasive-linux lp_44 — generation 44
+[Gen 44] placement: ffffffffc03bb396
+evasive-linux lp_43: predecessor trap safely retired
+[RECLAIM] lp_42 references-drained attempts=1
+[RETIRE] lp_42 unloaded after lp_44 convergence
+[RESIDENT] live_generation_modules=2 current=lp_44 trapped_predecessor=lp_43
+[Gen 45] load lp_runtime.ko as lp_45.ko poison_addr=0xffffffffc03bb396
+[SPACERS] generation=45 count=1
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +10128 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=10128
+[GEN_PADDING] lp_45 text_prefix_bytes=2000
+instantiate-lp: lp_runtime -> lp_45 (.gnu.linkonce.this_module, +2000 NOP bytes in .text)
+evasive-linux lp_45: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_45: new_func at ffffffffc0369946
+evasive-linux lp_45: entry_offset=0x946
+evasive-linux lp_45: previous-generation probe prevalidated and DISABLED at ffffffffc03bb396
+livepatch: enabling patch 'lp_45'
+livepatch: 'lp_45': starting patching transition
+livepatch: 'lp_45': patching complete
+evasive-linux lp_45: HONEY-TRAP armed at ffffffffc03bb396; health ready
+evasive-linux lp_45: transition complete; GENERATION_READY
+[Gen 45] health name=lp_45 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+evasive-linux lp_45 — generation 45
+[Gen 45] placement: ffffffffc0369946
+evasive-linux lp_44: predecessor trap safely retired
+[RECLAIM] lp_43 references-drained attempts=1
+[RETIRE] lp_43 unloaded after lp_45 convergence
+[RESIDENT] live_generation_modules=2 current=lp_45 trapped_predecessor=lp_44
+[Gen 46] load lp_runtime.ko as lp_46.ko poison_addr=0xffffffffc0369946
+[SPACERS] generation=46 count=3
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +51616 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=51616
+instantiate-lp: spacer_template -> sp02 (.gnu.linkonce.this_module, +22640 bytes in .evasive_spacer)
+[SPACERS] sp02 allocation_pad=22640
+instantiate-lp: spacer_template -> sp03 (.gnu.linkonce.this_module, +45600 bytes in .evasive_spacer)
+[SPACERS] sp03 allocation_pad=45600
+[GEN_PADDING] lp_46 text_prefix_bytes=63360
+instantiate-lp: lp_runtime -> lp_46 (.gnu.linkonce.this_module, +63360 NOP bytes in .text)
+evasive-linux lp_46: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_46: new_func at ffffffffc03d08f6
+evasive-linux lp_46: entry_offset=0xf8f6
+evasive-linux lp_46: previous-generation probe prevalidated and DISABLED at ffffffffc0369946
+livepatch: enabling patch 'lp_46'
+livepatch: 'lp_46': starting patching transition
+livepatch: 'lp_46': patching complete
+evasive-linux lp_46: HONEY-TRAP armed at ffffffffc0369946; health ready
+evasive-linux lp_46: transition complete; GENERATION_READY
+[Gen 46] health name=lp_46 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+[RECLAIM] sp02 references-drained attempts=1
+[RECLAIM] sp03 references-drained attempts=1
+evasive-linux lp_46 — generation 46
+[Gen 46] placement: ffffffffc03d08f6
+evasive-linux lp_45: predecessor trap safely retired
+[RECLAIM] lp_44 references-drained attempts=1
+[RETIRE] lp_44 unloaded after lp_46 convergence
+[RESIDENT] live_generation_modules=2 current=lp_46 trapped_predecessor=lp_45
+[Gen 47] load lp_runtime.ko as lp_47.ko poison_addr=0xffffffffc03d08f6
+[SPACERS] generation=47 count=1
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +12880 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=12880
+[GEN_PADDING] lp_47 text_prefix_bytes=33904
+instantiate-lp: lp_runtime -> lp_47 (.gnu.linkonce.this_module, +33904 NOP bytes in .text)
+evasive-linux lp_47: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_47: new_func at ffffffffc03735e6
+evasive-linux lp_47: entry_offset=0x85e6
+evasive-linux lp_47: previous-generation probe prevalidated and DISABLED at ffffffffc03d08f6
+livepatch: enabling patch 'lp_47'
+livepatch: 'lp_47': starting patching transition
+livepatch: 'lp_47': patching complete
+evasive-linux lp_47: HONEY-TRAP armed at ffffffffc03d08f6; health ready
+evasive-linux lp_47: transition complete; GENERATION_READY
+[Gen 47] health name=lp_47 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+evasive-linux lp_47 — generation 47
+[Gen 47] placement: ffffffffc03735e6
+evasive-linux lp_46: predecessor trap safely retired
+[RECLAIM] lp_45 references-drained attempts=1
+[RETIRE] lp_45 unloaded after lp_47 convergence
+[RESIDENT] live_generation_modules=2 current=lp_47 trapped_predecessor=lp_46
+[Gen 48] load lp_runtime.ko as lp_48.ko poison_addr=0xffffffffc03735e6
+[SPACERS] generation=48 count=4
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +62848 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=62848
+instantiate-lp: spacer_template -> sp02 (.gnu.linkonce.this_module, +35824 bytes in .evasive_spacer)
+[SPACERS] sp02 allocation_pad=35824
+instantiate-lp: spacer_template -> sp03 (.gnu.linkonce.this_module, +38416 bytes in .evasive_spacer)
+[SPACERS] sp03 allocation_pad=38416
+instantiate-lp: spacer_template -> sp04 (.gnu.linkonce.this_module, +63312 bytes in .evasive_spacer)
+[SPACERS] sp04 allocation_pad=63312
+[GEN_PADDING] lp_48 text_prefix_bytes=10912
+instantiate-lp: lp_runtime -> lp_48 (.gnu.linkonce.this_module, +10912 NOP bytes in .text)
+evasive-linux lp_48: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_48: new_func at ffffffffc0377c16
+evasive-linux lp_48: entry_offset=0x2c16
+evasive-linux lp_48: previous-generation probe prevalidated and DISABLED at ffffffffc03735e6
+livepatch: enabling patch 'lp_48'
+livepatch: 'lp_48': starting patching transition
+livepatch: 'lp_48': patching complete
+evasive-linux lp_48: HONEY-TRAP armed at ffffffffc03735e6; health ready
+evasive-linux lp_48: transition complete; GENERATION_READY
+[Gen 48] health name=lp_48 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+[RECLAIM] sp02 references-drained attempts=1
+[RECLAIM] sp03 references-drained attempts=1
+[RECLAIM] sp04 references-drained attempts=1
+evasive-linux lp_48 — generation 48
+[Gen 48] placement: ffffffffc0377c16
+evasive-linux lp_47: predecessor trap safely retired
+[RECLAIM] lp_46 references-drained attempts=1
+[RETIRE] lp_46 unloaded after lp_48 convergence
+[RESIDENT] live_generation_modules=2 current=lp_48 trapped_predecessor=lp_47
+[Gen 49] load lp_runtime.ko as lp_49.ko poison_addr=0xffffffffc0377c16
+[SPACERS] generation=49 count=1
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +2800 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=2800
+[GEN_PADDING] lp_49 text_prefix_bytes=2304
+instantiate-lp: lp_runtime -> lp_49 (.gnu.linkonce.this_module, +2304 NOP bytes in .text)
+evasive-linux lp_49: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_49: new_func at ffffffffc0365a76
+evasive-linux lp_49: entry_offset=0xa76
+evasive-linux lp_49: previous-generation probe prevalidated and DISABLED at ffffffffc0377c16
+livepatch: enabling patch 'lp_49'
+livepatch: 'lp_49': starting patching transition
+livepatch: 'lp_49': patching complete
+evasive-linux lp_49: HONEY-TRAP armed at ffffffffc0377c16; health ready
+evasive-linux lp_49: transition complete; GENERATION_READY
+[Gen 49] health name=lp_49 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+evasive-linux lp_49 — generation 49
+[Gen 49] placement: ffffffffc0365a76
+evasive-linux lp_48: predecessor trap safely retired
+[RECLAIM] lp_47 references-drained attempts=1
+[RETIRE] lp_47 unloaded after lp_49 convergence
+[RESIDENT] live_generation_modules=2 current=lp_49 trapped_predecessor=lp_48
+[Gen 50] load lp_runtime.ko as lp_50.ko poison_addr=0xffffffffc0365a76
+[SPACERS] generation=50 count=5
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +27248 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=27248
+instantiate-lp: spacer_template -> sp02 (.gnu.linkonce.this_module, +43280 bytes in .evasive_spacer)
+[SPACERS] sp02 allocation_pad=43280
+instantiate-lp: spacer_template -> sp03 (.gnu.linkonce.this_module, +64176 bytes in .evasive_spacer)
+[SPACERS] sp03 allocation_pad=64176
+instantiate-lp: spacer_template -> sp04 (.gnu.linkonce.this_module, +51552 bytes in .evasive_spacer)
+[SPACERS] sp04 allocation_pad=51552
+instantiate-lp: spacer_template -> sp05 (.gnu.linkonce.this_module, +13504 bytes in .evasive_spacer)
+[SPACERS] sp05 allocation_pad=13504
+[GEN_PADDING] lp_50 text_prefix_bytes=44384
+instantiate-lp: lp_runtime -> lp_50 (.gnu.linkonce.this_module, +44384 NOP bytes in .text)
+evasive-linux lp_50: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_50: new_func at ffffffffc03d3ed6
+evasive-linux lp_50: entry_offset=0xaed6
+evasive-linux lp_50: previous-generation probe prevalidated and DISABLED at ffffffffc0365a76
+livepatch: enabling patch 'lp_50'
+livepatch: 'lp_50': starting patching transition
+livepatch: 'lp_50': patching complete
+evasive-linux lp_50: HONEY-TRAP armed at ffffffffc0365a76; health ready
+evasive-linux lp_50: transition complete; GENERATION_READY
+[Gen 50] health name=lp_50 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+[RECLAIM] sp02 references-drained attempts=1
+[RECLAIM] sp03 references-drained attempts=1
+[RECLAIM] sp04 references-drained attempts=1
+[RECLAIM] sp05 references-drained attempts=1
+evasive-linux lp_50 — generation 50
+[Gen 50] placement: ffffffffc03d3ed6
+evasive-linux lp_49: predecessor trap safely retired
+[RECLAIM] lp_48 references-drained attempts=1
+[RETIRE] lp_48 unloaded after lp_50 convergence
+[RESIDENT] live_generation_modules=2 current=lp_50 trapped_predecessor=lp_49
+[Gen 51] load lp_runtime.ko as lp_51.ko poison_addr=0xffffffffc03d3ed6
+[SPACERS] generation=51 count=4
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +48960 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=48960
+instantiate-lp: spacer_template -> sp02 (.gnu.linkonce.this_module, +9504 bytes in .evasive_spacer)
+[SPACERS] sp02 allocation_pad=9504
+instantiate-lp: spacer_template -> sp03 (.gnu.linkonce.this_module, +20672 bytes in .evasive_spacer)
+[SPACERS] sp03 allocation_pad=20672
+instantiate-lp: spacer_template -> sp04 (.gnu.linkonce.this_module, +62672 bytes in .evasive_spacer)
+[SPACERS] sp04 allocation_pad=62672
+[GEN_PADDING] lp_51 text_prefix_bytes=55296
+instantiate-lp: lp_runtime -> lp_51 (.gnu.linkonce.this_module, +55296 NOP bytes in .text)
+evasive-linux lp_51: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_51: new_func at ffffffffc03b2976
+evasive-linux lp_51: entry_offset=0xd976
+evasive-linux lp_51: previous-generation probe prevalidated and DISABLED at ffffffffc03d3ed6
+livepatch: enabling patch 'lp_51'
+livepatch: 'lp_51': starting patching transition
+livepatch: 'lp_51': patching complete
+evasive-linux lp_51: HONEY-TRAP armed at ffffffffc03d3ed6; health ready
+evasive-linux lp_51: transition complete; GENERATION_READY
+[Gen 51] health name=lp_51 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+[RECLAIM] sp02 references-drained attempts=1
+[RECLAIM] sp03 references-drained attempts=1
+[RECLAIM] sp04 references-drained attempts=1
+evasive-linux lp_51 — generation 51
+[Gen 51] placement: ffffffffc03b2976
+evasive-linux lp_50: predecessor trap safely retired
+[RECLAIM] lp_49 references-drained attempts=1
+[RETIRE] lp_49 unloaded after lp_51 convergence
+[RESIDENT] live_generation_modules=2 current=lp_51 trapped_predecessor=lp_50
+[Gen 52] load lp_runtime.ko as lp_52.ko poison_addr=0xffffffffc03b2976
+[SPACERS] generation=52 count=8
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +26256 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=26256
+instantiate-lp: spacer_template -> sp02 (.gnu.linkonce.this_module, +400 bytes in .evasive_spacer)
+[SPACERS] sp02 allocation_pad=400
+instantiate-lp: spacer_template -> sp03 (.gnu.linkonce.this_module, +26048 bytes in .evasive_spacer)
+[SPACERS] sp03 allocation_pad=26048
+instantiate-lp: spacer_template -> sp04 (.gnu.linkonce.this_module, +31312 bytes in .evasive_spacer)
+[SPACERS] sp04 allocation_pad=31312
+instantiate-lp: spacer_template -> sp05 (.gnu.linkonce.this_module, +51312 bytes in .evasive_spacer)
+[SPACERS] sp05 allocation_pad=51312
+instantiate-lp: spacer_template -> sp06 (.gnu.linkonce.this_module, +54592 bytes in .evasive_spacer)
+[SPACERS] sp06 allocation_pad=54592
+instantiate-lp: spacer_template -> sp07 (.gnu.linkonce.this_module, +34432 bytes in .evasive_spacer)
+[SPACERS] sp07 allocation_pad=34432
+instantiate-lp: spacer_template -> sp08 (.gnu.linkonce.this_module, +61696 bytes in .evasive_spacer)
+[SPACERS] sp08 allocation_pad=61696
+[GEN_PADDING] lp_52 text_prefix_bytes=37408
+instantiate-lp: lp_runtime -> lp_52 (.gnu.linkonce.this_module, +37408 NOP bytes in .text)
+evasive-linux lp_52: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_52: new_func at ffffffffc040f396
+evasive-linux lp_52: entry_offset=0x9396
+evasive-linux lp_52: previous-generation probe prevalidated and DISABLED at ffffffffc03b2976
+livepatch: enabling patch 'lp_52'
+livepatch: 'lp_52': starting patching transition
+livepatch: 'lp_52': patching complete
+evasive-linux lp_52: HONEY-TRAP armed at ffffffffc03b2976; health ready
+evasive-linux lp_52: transition complete; GENERATION_READY
+[Gen 52] health name=lp_52 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+[RECLAIM] sp02 references-drained attempts=1
+[RECLAIM] sp03 references-drained attempts=1
+[RECLAIM] sp04 references-drained attempts=1
+[RECLAIM] sp05 references-drained attempts=1
+[RECLAIM] sp06 references-drained attempts=1
+[RECLAIM] sp07 references-drained attempts=1
+[RECLAIM] sp08 references-drained attempts=1
+evasive-linux lp_52 — generation 52
+[Gen 52] placement: ffffffffc040f396
+evasive-linux lp_51: predecessor trap safely retired
+[RECLAIM] lp_50 references-drained attempts=1
+[RETIRE] lp_50 unloaded after lp_52 convergence
+[RESIDENT] live_generation_modules=2 current=lp_52 trapped_predecessor=lp_51
+[Gen 53] load lp_runtime.ko as lp_53.ko poison_addr=0xffffffffc040f396
+[SPACERS] generation=53 count=3
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +4016 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=4016
+instantiate-lp: spacer_template -> sp02 (.gnu.linkonce.this_module, +34176 bytes in .evasive_spacer)
+[SPACERS] sp02 allocation_pad=34176
+instantiate-lp: spacer_template -> sp03 (.gnu.linkonce.this_module, +3360 bytes in .evasive_spacer)
+[SPACERS] sp03 allocation_pad=3360
+[GEN_PADDING] lp_53 text_prefix_bytes=9824
+instantiate-lp: lp_runtime -> lp_53 (.gnu.linkonce.this_module, +9824 NOP bytes in .text)
+evasive-linux lp_53: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_53: new_func at ffffffffc03757d6
+evasive-linux lp_53: entry_offset=0x27d6
+evasive-linux lp_53: previous-generation probe prevalidated and DISABLED at ffffffffc040f396
+livepatch: enabling patch 'lp_53'
+livepatch: 'lp_53': starting patching transition
+livepatch: 'lp_53': patching complete
+evasive-linux lp_53: HONEY-TRAP armed at ffffffffc040f396; health ready
+evasive-linux lp_53: transition complete; GENERATION_READY
+[Gen 53] health name=lp_53 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+[RECLAIM] sp02 references-drained attempts=1
+[RECLAIM] sp03 references-drained attempts=1
+evasive-linux lp_53 — generation 53
+[Gen 53] placement: ffffffffc03757d6
+evasive-linux lp_52: predecessor trap safely retired
+[RECLAIM] lp_51 references-drained attempts=1
+[RETIRE] lp_51 unloaded after lp_53 convergence
+[RESIDENT] live_generation_modules=2 current=lp_53 trapped_predecessor=lp_52
+[Gen 54] load lp_runtime.ko as lp_54.ko poison_addr=0xffffffffc03757d6
+[SPACERS] generation=54 count=0
+[GEN_PADDING] lp_54 text_prefix_bytes=24848
+instantiate-lp: lp_runtime -> lp_54 (.gnu.linkonce.this_module, +24848 NOP bytes in .text)
+evasive-linux lp_54: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_54: new_func at ffffffffc035d286
+evasive-linux lp_54: entry_offset=0x6286
+evasive-linux lp_54: previous-generation probe prevalidated and DISABLED at ffffffffc03757d6
+livepatch: enabling patch 'lp_54'
+livepatch: 'lp_54': starting patching transition
+livepatch: 'lp_54': patching complete
+evasive-linux lp_54: HONEY-TRAP armed at ffffffffc03757d6; health ready
+evasive-linux lp_54: transition complete; GENERATION_READY
+[Gen 54] health name=lp_54 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+evasive-linux lp_54 — generation 54
+[Gen 54] placement: ffffffffc035d286
+evasive-linux lp_53: predecessor trap safely retired
+[RECLAIM] lp_52 references-drained attempts=1
+[RETIRE] lp_52 unloaded after lp_54 convergence
+[RESIDENT] live_generation_modules=2 current=lp_54 trapped_predecessor=lp_53
+[Gen 55] load lp_runtime.ko as lp_55.ko poison_addr=0xffffffffc035d286
+[SPACERS] generation=55 count=0
+[GEN_PADDING] lp_55 text_prefix_bytes=14416
+instantiate-lp: lp_runtime -> lp_55 (.gnu.linkonce.this_module, +14416 NOP bytes in .text)
+evasive-linux lp_55: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_55: new_func at ffffffffc036a9c6
+evasive-linux lp_55: entry_offset=0x39c6
+evasive-linux lp_55: previous-generation probe prevalidated and DISABLED at ffffffffc035d286
+livepatch: enabling patch 'lp_55'
+livepatch: 'lp_55': starting patching transition
+livepatch: 'lp_55': patching complete
+evasive-linux lp_55: HONEY-TRAP armed at ffffffffc035d286; health ready
+evasive-linux lp_55: transition complete; GENERATION_READY
+[Gen 55] health name=lp_55 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+evasive-linux lp_55 — generation 55
+[Gen 55] placement: ffffffffc036a9c6
+evasive-linux lp_54: predecessor trap safely retired
+[RECLAIM] lp_53 references-drained attempts=1
+[RETIRE] lp_53 unloaded after lp_55 convergence
+[RESIDENT] live_generation_modules=2 current=lp_55 trapped_predecessor=lp_54
+[Gen 56] load lp_runtime.ko as lp_56.ko poison_addr=0xffffffffc036a9c6
+[SPACERS] generation=56 count=7
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +16512 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=16512
+instantiate-lp: spacer_template -> sp02 (.gnu.linkonce.this_module, +47872 bytes in .evasive_spacer)
+[SPACERS] sp02 allocation_pad=47872
+instantiate-lp: spacer_template -> sp03 (.gnu.linkonce.this_module, +32112 bytes in .evasive_spacer)
+[SPACERS] sp03 allocation_pad=32112
+instantiate-lp: spacer_template -> sp04 (.gnu.linkonce.this_module, +60032 bytes in .evasive_spacer)
+[SPACERS] sp04 allocation_pad=60032
+instantiate-lp: spacer_template -> sp05 (.gnu.linkonce.this_module, +43952 bytes in .evasive_spacer)
+[SPACERS] sp05 allocation_pad=43952
+instantiate-lp: spacer_template -> sp06 (.gnu.linkonce.this_module, +1872 bytes in .evasive_spacer)
+[SPACERS] sp06 allocation_pad=1872
+instantiate-lp: spacer_template -> sp07 (.gnu.linkonce.this_module, +53712 bytes in .evasive_spacer)
+[SPACERS] sp07 allocation_pad=53712
+[GEN_PADDING] lp_56 text_prefix_bytes=58576
+instantiate-lp: lp_runtime -> lp_56 (.gnu.linkonce.this_module, +58576 NOP bytes in .text)
+evasive-linux lp_56: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_56: new_func at ffffffffc03f4646
+evasive-linux lp_56: entry_offset=0xe646
+evasive-linux lp_56: previous-generation probe prevalidated and DISABLED at ffffffffc036a9c6
+livepatch: enabling patch 'lp_56'
+livepatch: 'lp_56': starting patching transition
+livepatch: 'lp_56': patching complete
+evasive-linux lp_56: HONEY-TRAP armed at ffffffffc036a9c6; health ready
+evasive-linux lp_56: transition complete; GENERATION_READY
+[Gen 56] health name=lp_56 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+[RECLAIM] sp02 references-drained attempts=1
+[RECLAIM] sp03 references-drained attempts=1
+[RECLAIM] sp04 references-drained attempts=1
+[RECLAIM] sp05 references-drained attempts=1
+[RECLAIM] sp06 references-drained attempts=1
+[RECLAIM] sp07 references-drained attempts=1
+evasive-linux lp_56 — generation 56
+[Gen 56] placement: ffffffffc03f4646
+evasive-linux lp_55: predecessor trap safely retired
+[RECLAIM] lp_54 references-drained attempts=1
+[RETIRE] lp_54 unloaded after lp_56 convergence
+[RESIDENT] live_generation_modules=2 current=lp_56 trapped_predecessor=lp_55
+[Gen 57] load lp_runtime.ko as lp_57.ko poison_addr=0xffffffffc03f4646
+[SPACERS] generation=57 count=5
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +48064 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=48064
+instantiate-lp: spacer_template -> sp02 (.gnu.linkonce.this_module, +58528 bytes in .evasive_spacer)
+[SPACERS] sp02 allocation_pad=58528
+instantiate-lp: spacer_template -> sp03 (.gnu.linkonce.this_module, +5360 bytes in .evasive_spacer)
+[SPACERS] sp03 allocation_pad=5360
+instantiate-lp: spacer_template -> sp04 (.gnu.linkonce.this_module, +47824 bytes in .evasive_spacer)
+[SPACERS] sp04 allocation_pad=47824
+instantiate-lp: spacer_template -> sp05 (.gnu.linkonce.this_module, +56464 bytes in .evasive_spacer)
+[SPACERS] sp05 allocation_pad=56464
+[GEN_PADDING] lp_57 text_prefix_bytes=13680
+instantiate-lp: lp_runtime -> lp_57 (.gnu.linkonce.this_module, +13680 NOP bytes in .text)
+evasive-linux lp_57: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_57: new_func at ffffffffc03c46e6
+evasive-linux lp_57: entry_offset=0x36e6
+evasive-linux lp_57: previous-generation probe prevalidated and DISABLED at ffffffffc03f4646
+livepatch: enabling patch 'lp_57'
+livepatch: 'lp_57': starting patching transition
+livepatch: 'lp_57': patching complete
+evasive-linux lp_57: HONEY-TRAP armed at ffffffffc03f4646; health ready
+evasive-linux lp_57: transition complete; GENERATION_READY
+[Gen 57] health name=lp_57 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+[RECLAIM] sp02 references-drained attempts=1
+[RECLAIM] sp03 references-drained attempts=1
+[RECLAIM] sp04 references-drained attempts=1
+[RECLAIM] sp05 references-drained attempts=1
+evasive-linux lp_57 — generation 57
+[Gen 57] placement: ffffffffc03c46e6
+evasive-linux lp_56: predecessor trap safely retired
+[RECLAIM] lp_55 references-drained attempts=1
+[RETIRE] lp_55 unloaded after lp_57 convergence
+[RESIDENT] live_generation_modules=2 current=lp_57 trapped_predecessor=lp_56
+[Gen 58] load lp_runtime.ko as lp_58.ko poison_addr=0xffffffffc03c46e6
+[SPACERS] generation=58 count=0
+[GEN_PADDING] lp_58 text_prefix_bytes=12608
+instantiate-lp: lp_runtime -> lp_58 (.gnu.linkonce.this_module, +12608 NOP bytes in .text)
+evasive-linux lp_58: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_58: new_func at ffffffffc035a2b6
+evasive-linux lp_58: entry_offset=0x32b6
+evasive-linux lp_58: previous-generation probe prevalidated and DISABLED at ffffffffc03c46e6
+livepatch: enabling patch 'lp_58'
+livepatch: 'lp_58': starting patching transition
+livepatch: 'lp_58': patching complete
+evasive-linux lp_58: HONEY-TRAP armed at ffffffffc03c46e6; health ready
+evasive-linux lp_58: transition complete; GENERATION_READY
+[Gen 58] health name=lp_58 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+evasive-linux lp_58 — generation 58
+[Gen 58] placement: ffffffffc035a2b6
+evasive-linux lp_57: predecessor trap safely retired
+[RECLAIM] lp_56 references-drained attempts=1
+[RETIRE] lp_56 unloaded after lp_58 convergence
+[RESIDENT] live_generation_modules=2 current=lp_58 trapped_predecessor=lp_57
+[Gen 59] load lp_runtime.ko as lp_59.ko poison_addr=0xffffffffc035a2b6
+[SPACERS] generation=59 count=1
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +64336 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=64336
+[GEN_PADDING] lp_59 text_prefix_bytes=44016
+instantiate-lp: lp_runtime -> lp_59 (.gnu.linkonce.this_module, +44016 NOP bytes in .text)
+evasive-linux lp_59: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_59: new_func at ffffffffc0389d66
+evasive-linux lp_59: entry_offset=0xad66
+evasive-linux lp_59: previous-generation probe prevalidated and DISABLED at ffffffffc035a2b6
+livepatch: enabling patch 'lp_59'
+livepatch: 'lp_59': starting patching transition
+livepatch: 'lp_59': patching complete
+evasive-linux lp_59: HONEY-TRAP armed at ffffffffc035a2b6; health ready
+evasive-linux lp_59: transition complete; GENERATION_READY
+[Gen 59] health name=lp_59 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+evasive-linux lp_59 — generation 59
+[Gen 59] placement: ffffffffc0389d66
+evasive-linux lp_58: predecessor trap safely retired
+[RECLAIM] lp_57 references-drained attempts=1
+[RETIRE] lp_57 unloaded after lp_59 convergence
+[RESIDENT] live_generation_modules=2 current=lp_59 trapped_predecessor=lp_58
+[Gen 60] load lp_runtime.ko as lp_60.ko poison_addr=0xffffffffc0389d66
+[SPACERS] generation=60 count=2
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +55152 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=55152
+instantiate-lp: spacer_template -> sp02 (.gnu.linkonce.this_module, +39488 bytes in .evasive_spacer)
+[SPACERS] sp02 allocation_pad=39488
+[GEN_PADDING] lp_60 text_prefix_bytes=3856
+instantiate-lp: lp_runtime -> lp_60 (.gnu.linkonce.this_module, +3856 NOP bytes in .text)
+evasive-linux lp_60: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_60: new_func at ffffffffc03a6086
+evasive-linux lp_60: entry_offset=0x1086
+evasive-linux lp_60: previous-generation probe prevalidated and DISABLED at ffffffffc0389d66
+livepatch: enabling patch 'lp_60'
+livepatch: 'lp_60': starting patching transition
+livepatch: 'lp_60': patching complete
+evasive-linux lp_60: HONEY-TRAP armed at ffffffffc0389d66; health ready
+evasive-linux lp_60: transition complete; GENERATION_READY
+[Gen 60] health name=lp_60 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+[RECLAIM] sp02 references-drained attempts=1
+evasive-linux lp_60 — generation 60
+[Gen 60] placement: ffffffffc03a6086
+evasive-linux lp_59: predecessor trap safely retired
+[RECLAIM] lp_58 references-drained attempts=1
+[RETIRE] lp_58 unloaded after lp_60 convergence
+[RESIDENT] live_generation_modules=2 current=lp_60 trapped_predecessor=lp_59
+[Gen 61] load lp_runtime.ko as lp_61.ko poison_addr=0xffffffffc03a6086
+[SPACERS] generation=61 count=2
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +41088 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=41088
+instantiate-lp: spacer_template -> sp02 (.gnu.linkonce.this_module, +31152 bytes in .evasive_spacer)
+[SPACERS] sp02 allocation_pad=31152
+[GEN_PADDING] lp_61 text_prefix_bytes=49696
+instantiate-lp: lp_runtime -> lp_61 (.gnu.linkonce.this_module, +49696 NOP bytes in .text)
+evasive-linux lp_61: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_61: new_func at ffffffffc039d396
+evasive-linux lp_61: entry_offset=0xc396
+evasive-linux lp_61: previous-generation probe prevalidated and DISABLED at ffffffffc03a6086
+livepatch: enabling patch 'lp_61'
+livepatch: 'lp_61': starting patching transition
+livepatch: 'lp_61': patching complete
+evasive-linux lp_61: HONEY-TRAP armed at ffffffffc03a6086; health ready
+evasive-linux lp_61: transition complete; GENERATION_READY
+[Gen 61] health name=lp_61 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+[RECLAIM] sp02 references-drained attempts=1
+evasive-linux lp_61 — generation 61
+[Gen 61] placement: ffffffffc039d396
+evasive-linux lp_60: predecessor trap safely retired
+[RECLAIM] lp_59 references-drained attempts=1
+[RETIRE] lp_59 unloaded after lp_61 convergence
+[RESIDENT] live_generation_modules=2 current=lp_61 trapped_predecessor=lp_60
+[Gen 62] load lp_runtime.ko as lp_62.ko poison_addr=0xffffffffc039d396
+[SPACERS] generation=62 count=4
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +58672 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=58672
+instantiate-lp: spacer_template -> sp02 (.gnu.linkonce.this_module, +3328 bytes in .evasive_spacer)
+[SPACERS] sp02 allocation_pad=3328
+instantiate-lp: spacer_template -> sp03 (.gnu.linkonce.this_module, +59168 bytes in .evasive_spacer)
+[SPACERS] sp03 allocation_pad=59168
+instantiate-lp: spacer_template -> sp04 (.gnu.linkonce.this_module, +23232 bytes in .evasive_spacer)
+[SPACERS] sp04 allocation_pad=23232
+[GEN_PADDING] lp_62 text_prefix_bytes=19824
+instantiate-lp: lp_runtime -> lp_62 (.gnu.linkonce.this_module, +19824 NOP bytes in .text)
+evasive-linux lp_62: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_62: new_func at ffffffffc03c0ee6
+evasive-linux lp_62: entry_offset=0x4ee6
+evasive-linux lp_62: previous-generation probe prevalidated and DISABLED at ffffffffc039d396
+livepatch: enabling patch 'lp_62'
+livepatch: 'lp_62': starting patching transition
+livepatch: 'lp_62': patching complete
+evasive-linux lp_62: HONEY-TRAP armed at ffffffffc039d396; health ready
+evasive-linux lp_62: transition complete; GENERATION_READY
+[Gen 62] health name=lp_62 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+[RECLAIM] sp02 references-drained attempts=1
+[RECLAIM] sp03 references-drained attempts=1
+[RECLAIM] sp04 references-drained attempts=1
+evasive-linux lp_62 — generation 62
+[Gen 62] placement: ffffffffc03c0ee6
+evasive-linux lp_61: predecessor trap safely retired
+[RECLAIM] lp_60 references-drained attempts=1
+[RETIRE] lp_60 unloaded after lp_62 convergence
+[RESIDENT] live_generation_modules=2 current=lp_62 trapped_predecessor=lp_61
+[Gen 63] load lp_runtime.ko as lp_63.ko poison_addr=0xffffffffc03c0ee6
+[SPACERS] generation=63 count=1
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +52752 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=52752
+[GEN_PADDING] lp_63 text_prefix_bytes=20128
+instantiate-lp: lp_runtime -> lp_63 (.gnu.linkonce.this_module, +20128 NOP bytes in .text)
+evasive-linux lp_63: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_63: new_func at ffffffffc0379016
+evasive-linux lp_63: entry_offset=0x5016
+evasive-linux lp_63: previous-generation probe prevalidated and DISABLED at ffffffffc03c0ee6
+livepatch: enabling patch 'lp_63'
+livepatch: 'lp_63': starting patching transition
+livepatch: 'lp_63': patching complete
+evasive-linux lp_63: HONEY-TRAP armed at ffffffffc03c0ee6; health ready
+evasive-linux lp_63: transition complete; GENERATION_READY
+[Gen 63] health name=lp_63 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+evasive-linux lp_63 — generation 63
+[Gen 63] placement: ffffffffc0379016
+evasive-linux lp_62: predecessor trap safely retired
+[RECLAIM] lp_61 references-drained attempts=1
+[RETIRE] lp_61 unloaded after lp_63 convergence
+[RESIDENT] live_generation_modules=2 current=lp_63 trapped_predecessor=lp_62
+[Gen 64] load lp_runtime.ko as lp_64.ko poison_addr=0xffffffffc0379016
+[SPACERS] generation=64 count=1
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +25008 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=25008
+[GEN_PADDING] lp_64 text_prefix_bytes=24624
+instantiate-lp: lp_runtime -> lp_64 (.gnu.linkonce.this_module, +24624 NOP bytes in .text)
+evasive-linux lp_64: probe-health controls optimized=reject unoptimized=accept
+evasive-linux lp_64: new_func at ffffffffc03831a6
+evasive-linux lp_64: entry_offset=0x61a6
+evasive-linux lp_64: previous-generation probe prevalidated and DISABLED at ffffffffc0379016
+livepatch: enabling patch 'lp_64'
+livepatch: 'lp_64': starting patching transition
+livepatch: 'lp_64': patching complete
+evasive-linux lp_64: HONEY-TRAP armed at ffffffffc0379016; health ready
+evasive-linux lp_64: transition complete; GENERATION_READY
+[Gen 64] health name=lp_64 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RECLAIM] sp01 references-drained attempts=1
+evasive-linux lp_64 — generation 64
+[Gen 64] placement: ffffffffc03831a6
+evasive-linux lp_63: predecessor trap safely retired
+[RECLAIM] lp_62 references-drained attempts=1
+[RETIRE] lp_62 unloaded after lp_64 convergence
+[RESIDENT] live_generation_modules=2 current=lp_64 trapped_predecessor=lp_63
+[Gen 65] load lp_runtime.ko as lp_65.ko poison_addr=0xffffffffc03831a6
+[SPACERS] generation=65 count=7
+instantiate-lp: spacer_template -> sp01 (.gnu.linkonce.this_module, +48400 bytes in .evasive_spacer)
+[SPACERS] sp01 allocation_pad=48400
+instantiate-lp: spacer_template -> sp02 (.gnu.linkonce.this_module, +47696 bytes in .evasive_spacer)
+[SPACERS] sp02 allocation_pad=47696
+instantiate-lp: spacer_template -> sp03 (.gnu.linkonce.this_module, +44288 bytes in .evasive_spacer)
+[SPACERS] sp03 allocation_pad=44288
+instantiate-lp: spacer_template -> sp04 (.gnu.linkonce.this_module, +44336 bytes in .evasive_spacer)
+[SPACERS] sp04 allocation_pad=44336
+instantiate-lp: spacer_template -> sp05 (.gnu.linkonce.this_module, +56512 bytes in .evasive_spacer)
+[SPACERS] sp05 allocation_pad=56512
+instantiate-lp: spacer_template -> sp06 (.gnu.linkonce.tqemu-system-x86_64: terminating on signal 15 from pid 67339 (<unknown process>)
+h

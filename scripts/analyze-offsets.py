@@ -12,7 +12,7 @@ import re
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Check 32+ distinct generation entry addresses and offset entropy"
+        description="Check 32+ generations, duplicate/period policy, and offset statistics"
     )
     parser.add_argument("log", type=Path)
     parser.add_argument("--generations", type=int, default=32,
@@ -79,6 +79,12 @@ def main() -> None:
     counts = len(selected_offsets)
     entropy = -sum((count / counts) * math.log2(count / counts)
                    for count in histogram.values())
+    # Nominal uniform-choice design space, separate from this finite sample and
+    # from the recoverable 32-bit xorshift schedule state. Each generation has
+    # one prefix draw, a uniform count in 0..8, and one extent draw per spacer.
+    design_prefix_entropy = math.log2(4097)
+    design_spacer_count_entropy = math.log2(9)
+    design_spacer_entropy = design_spacer_count_entropy + 4 * design_prefix_entropy
     replay_match = None
     if args.expected_log:
         expected_text = args.expected_log.read_text(errors="replace")
@@ -110,6 +116,14 @@ def main() -> None:
         "repeat_allowed": duplicate_events == 0 or (
             min(selected_prefixes) == 0 and max(selected_prefixes) == 65536),
         "shannon_entropy_bits": entropy,
+        "sample_entropy_cap_bits": math.log2(counts),
+        "design_prefix_slots": 4097,
+        "design_prefix_entropy_bits": design_prefix_entropy,
+        "design_spacer_count_entropy_bits": design_spacer_count_entropy,
+        "design_expected_spacer_extent_entropy_bits": 4 * design_prefix_entropy,
+        "design_spacer_entropy_bits": design_spacer_entropy,
+        "design_total_per_generation_entropy_bits": (
+            design_prefix_entropy + design_spacer_entropy),
         "alignment_residue_mod_16": residue,
         "distinct_offset_values": len(histogram),
         "distinct_entry_addresses": len(set(selected_addresses)),
@@ -125,6 +139,8 @@ def main() -> None:
             "generations", "min_entry_offset", "max_entry_offset",
             "prefix_min_bytes", "prefix_max_bytes", "prefix_span_bytes",
             "duplicate_events", "distinct_offset_values", "shannon_entropy_bits",
+            "sample_entropy_cap_bits", "design_prefix_entropy_bits",
+            "design_spacer_entropy_bits", "design_total_per_generation_entropy_bits",
             "distinct_entry_addresses", "period_3_cycle", "seed")))
     if replay_match:
         print("[OFFSET_REPLAY] intra-module offset sequence matches: PASS")

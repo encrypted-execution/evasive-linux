@@ -1,6 +1,7 @@
-# Build outputs
+# Build outputs. Complete logs deliberately archived as paper evidence are inputs.
 build/
 *.log
+!paper/evidence/**/*.log
 
 # Driver scripts the orchestrators leave behind on failure
 tmp-*.sh

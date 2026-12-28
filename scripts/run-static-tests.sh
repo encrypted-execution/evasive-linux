@@ -17,6 +17,7 @@ CC_BIN="${CC:-cc}"
 python3 tests/instantiator_policy_test.py "${TEST_TMP}"
 python3 tests/offset_analysis_test.py "${TEST_TMP}" "${REPO_ROOT}"
 python3 tests/repository_checks.py "${REPO_ROOT}"
+python3 tests/paper_evidence_test.py "${TEST_TMP}" "${REPO_ROOT}"
 
 SUCCESS_LOG="${TEST_TMP}/demo-03-success-08.log"
 printf '[MODE] protected\n[ENV] online CPUs: 0-3\n[SCHEDULER] evasive_cycles=8 interval_ms=25\n' > "${SUCCESS_LOG}"

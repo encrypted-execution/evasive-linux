@@ -133,7 +133,7 @@ jobs:
         run: bash scripts/assert-demo-03.sh success build/qemu-03.log
       - name: Negative control (stale calls trap and return -EACCES)
         run: bash scripts/assert-demo-03.sh negative build/qemu-03.log
-      - name: Forty-generation address trace, distinctness and offset statistics
+      - name: Forty-generation placement trace, duplicate policy and offset statistics
         run: |
           set -o pipefail
           TIMEOUT=300 SMP=4 INITRD=build/rootfs-continuous.cpio.gz \

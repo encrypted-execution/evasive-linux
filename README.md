@@ -52,10 +52,16 @@ attacker: call to … returned -13, stale code output: ''
 
 The stale pointer was trapped, all repeated calls were refused, and the
 persistent counter proves actual probe execution. The superseded code never
-ran. The separate address analysis reports the seed, full-address
-distinctness, and actual offset statistics; for the validated local
-40-generation trace these were `min=0x2a6`, `max=0x10026`, Shannon entropy
-`5.272 bits`, `distinct_entry_addresses=40`, and `period_3_cycle=absent`.
+ran. The separate address analysis reports the seed, duplicate policy, actual
+offset statistics, and sample entropy; for the validated local 40-generation
+trace these were `min=0x2a6`, `max=0x10026`, empirical sample entropy
+`5.271928094887363 bits`, `duplicate_events=0`,
+`distinct_entry_addresses=40`, and `period_3_cycle=absent`. The sample entropy
+is capped at `log2(40)=5.322` bits and is not the mechanism's nominal design
+space (4097 prefix slots = `12.0004` bits, plus spacer count/extents). Seeds
+and addresses are logged and state is recoverable by design: this is not a
+secrecy claim. The full trace, exact replay, and randomized unbounded log are
+archived in [`paper/evidence/randomized-64k-2026-12-28/`](paper/evidence/randomized-64k-2026-12-28/README.md).
 Those are sample observations, not hardcoded expectations for future runs.
 
 For the bounded CI-style demonstration (eight generations, then attack and
@@ -552,7 +558,7 @@ evasive-linux/
 │   ├── build-double-livepatch-demo.sh # demo 02
 │   ├── build-continuous-demo.sh     # reusable carrier + actual runtime initramfs
 │   ├── instantiate-lp.c             # checked identity, text-prefix/NOBITS and relocation rewriting
-│   ├── analyze-offsets.py           # distinctness, period, residue and entropy evidence
+│   ├── analyze-offsets.py           # duplicate/period, residue and entropy evidence
 │   ├── demo-0*-init.sh              # actual initramfs scripts, not unexecuted templates
 │   ├── run-qemu.sh                  # env: KERNEL, INITRD, APPEND, TIMEOUT, MEM, SMP
 │   ├── assert-demo-01.sh / assert-demo-03.sh # positive + negative assertions

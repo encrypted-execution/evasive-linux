@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 import re
 import subprocess
@@ -36,6 +37,12 @@ def main() -> None:
     assert report["distinct_entry_addresses"] == 32
     assert report["period_3_cycle"] == "absent"
     assert report["shannon_entropy_bits"] == 5.0
+    assert report["sample_entropy_cap_bits"] == 5.0
+    assert math.isclose(report["design_prefix_entropy_bits"], math.log2(4097))
+    assert math.isclose(report["design_spacer_entropy_bits"],
+                        math.log2(9) + 4 * math.log2(4097))
+    assert math.isclose(report["design_total_per_generation_entropy_bits"],
+                        math.log2(9) + 5 * math.log2(4097))
     assert report["seed"] == "0x12345678"
     replay_report = work / "offset-replay.json"
     subprocess.run([sys.executable, root / "scripts/analyze-offsets.py", good,
@@ -69,6 +76,12 @@ def main() -> None:
     bad_repeat = subprocess.run([sys.executable, root / "scripts/analyze-offsets.py", partial_repeat],
                                 capture_output=True, text=True)
     assert bad_repeat.returncode != 0, "repeat outside the full prefix range was accepted"
+    repeated_twice = work / "offset-two-repeats-full-range.log"
+    repeated_twice.write_text(re.sub(r"(lp_03: new_func at ).*",
+                                     r"\g<1>00000000c0000176", with_seed))
+    two_repeats = subprocess.run([sys.executable, root / "scripts/analyze-offsets.py",
+                                  repeated_twice], capture_output=True, text=True)
+    assert two_repeats.returncode != 0, "two repeat events were accepted with full prefix coverage"
 
     mismatch = work / "offset-seed-mismatch.log"
     mismatch.write_text(good.read_text().replace("0x12345678", "0x87654321"))

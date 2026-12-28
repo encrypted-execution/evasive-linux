@@ -97,7 +97,8 @@ require(init.count("SEED_STATE % 4097") == 2,
         "spacer and text prefixes do not use all 4097 slots")
 analysis = (ROOT / "scripts/analyze-offsets.py").read_text()
 for token in ("prefix_min_bytes", "prefix_max_bytes", "duplicate_events",
-              "full_prefix_range", "repeat_allowed"):
+              "full_prefix_range", "repeat_allowed", "sample_entropy_cap_bits",
+              "design_prefix_entropy_bits", "design_spacer_entropy_bits"):
     require(token in analysis, f"missing offset range/duplicate evidence: {token}")
 instantiator = (ROOT / "scripts/instantiate-lp.c").read_text()
 for token in ("MAX_TEXT_PAD 65536U", ".gnu.linkonce.this_module",
