@@ -90,7 +90,9 @@ cap, while bounded runs support teardown.
 This is not a fresh PRNG-generated instruction layout. Padding preserves the
 existing alignment residue and body bytes. Mid-body gadgets receive no
 independent offset-randomization guarantee, and the trap still covers only the
-immediate predecessor's entry call.
+immediate predecessor's entry call. This is \textbf{not a secrecy claim}: the
+seed and entry addresses are deliberately printed or logged, and the schedule
+state is recoverable by design.
 
 The unoptimized pre-handler returns \texttt{-EACCES} to a stale caller
 without executing the superseded body. Atomic hit accounting and a bounded
@@ -100,7 +102,8 @@ across transitions without rejection. In a bounded local run, forty healthy
 generations produced 39 traps and 38 reclamations, and four stale-call phases
 blocked all $1+1+4+64=70$ calls and recorded 70 hits. All 40 entry addresses
 were distinct with no period-3 cycle; entry offsets ranged from \texttt{0x2a6}
-to \texttt{0x10026} with empirical Shannon entropy 5.272 bits over that sample.
+to \texttt{0x10026} with empirical Shannon entropy 5.272 bits over that
+40-observation sample, a statistic distinct from the mechanism's design space.
 The unprotected 64-call phase instead executed the stale body 64 times and read
 the static banner successfully. A run using the default no-cap scheduler also
 remained active beyond generation 12 with two resident generation modules.
@@ -605,7 +608,9 @@ Spacers require exactly one NOBITS \path{.evasive_spacer} section and change
 only that section's extent and identity, rather than inserting text. NOP pad and
 NOBITS extent come from a logged-seed xorshift32 schedule over 4097 slots,
 0--65536 bytes in 16-byte increments, while spacer counts span 0--8. The helper,
-trace analysis, and statistics are retained as runtime evidence.
+trace analysis, and statistics are retained as runtime evidence. The distinction
+between this nominal choice space and finite-sample entropy is quantified in
+\S\ref{sec:eval}.
 
 \subsection{Demo Init Script and Attacker}
 
@@ -629,9 +634,13 @@ also retires its predecessor's older probe and unloads that older target after
 convergence. An in-guest resident-set assertion requires exactly two loaded
 generation modules. A separate unlimited-stream assertion requires generation
 12, observed retirement through generation 10, and no self-termination before
-the externally imposed timeout. An independent 40-generation trace requires
-all entry addresses to differ and no period-3 pattern, then reports min/max
-entry offset, distinct values, and Shannon entropy alongside the run seed.
+the externally imposed timeout. An independent 40-generation trace rejects any
+period-3 recurrence or more than one duplicate event. One repeated absolute
+entry is permitted only when actual prefixes include both 0 and 65536 and there
+is no period-3 recurrence. The trace reports the observed duplicate events,
+prefix/offset minima and maxima, distinct values, design-space figures, and
+sample entropy alongside the run seed. No run is retried or reseeded to
+manufacture a preferred distribution.
 
 Next, \texttt{attacker.ko} invokes the current trapped predecessor rather
 than an arbitrarily reclaimed older address: generation 07 in the bounded run.
@@ -687,6 +696,10 @@ by themselves claim bit-for-bit reproducibility across every host.
 
 The workflow builds and boots demos 01--03 and retains raw logs, effective
 configs, \texttt{System.map}, modules, initramfs, and manifests for 14 days.
+For the manuscript's quoted randomized runs, the complete bounded log, exact
+replay, and unbounded log are additionally archived with hashes under
+\path{paper/evidence/randomized-64k-2026-12-28/}; their verification therefore
+does not depend on expiring CI artifacts.
 The demo-03 job runs protected success/negative assertions, an unbounded
 scheduler-and-residency control, an unprotected control, a fault-injection
 boot, and a bounded KASLR-collision retry. Static
@@ -702,9 +715,10 @@ and fault commands.
 \label{sec:eval}
 
 We separate four kinds of evidence. First, current scheduler and reclamation
-console summaries come from new local QEMU runs for this revision; they are
-behavioral evidence, not timing benchmarks, and the paper build does not
-regenerate them. Second, lifecycle-specific logs from implementation PR
+console summaries come from new local QEMU runs for this revision; their full
+logs and local hashes are archived at
+\path{paper/evidence/randomized-64k-2026-12-28/}. They are behavioral evidence,
+not timing benchmarks, and the paper build does not regenerate them. Second, lifecycle-specific logs from implementation PR
 \#11~\cite{evasive_linux_lifecycle} establish the earlier blocking-probe
 behavior, not a finished scheduler. Third, explicitly historical Actions run
 50683431365 establishes the earlier five-placement demo. Fourth, the 90-cycle
@@ -733,10 +747,18 @@ lp_40: new_func at ffffffffc0347e96
 lp_40: entry_offset=0xee96
 [RETIRE] lp_38 unloaded after lp_40 convergence
 [RESIDENT] live_generation_modules=2 current=lp_40 trapped_predecessor=lp_39
+worker=1 calls=3855 transitions=950
+worker=2 calls=3825 transitions=953
+worker=3 calls=3714 transitions=947
+worker=4 calls=3806 transitions=950
 [STRESS] multi-vCPU legitimate in-transition calls: OK calls=15200 transition_observations=3800 rejected=0
 
 [OFFSET_STATS] generations=40 min_entry_offset=0x2a6 max_entry_offset=0x10026
-               distinct_offset_values=39 shannon_entropy_bits=5.271928094887363
+               duplicate_events=0 distinct_offset_values=39
+               shannon_entropy_bits=5.271928094887363
+               sample_entropy_cap_bits=5.321928094887363
+               design_prefix_entropy_bits=12.0003521774803
+               design_spacer_entropy_bits=51.171333711363516
                distinct_entry_addresses=40 period_3_cycle=absent
 \end{lstlisting}
 
@@ -744,15 +766,28 @@ All generation health reports were ready, converged, and unoptimized. The
 entry-offset alignment residue remained six modulo 16, rather than being
 incorrectly rounded to zero. Prefix sizes ranged from 304 to 65200 bytes,
 spanning 64896 bytes, while the corresponding entry offsets ranged from
-\texttt{0x2a6} to \texttt{0x10026}, with 39 distinct values and empirical
-Shannon entropy of 5.272 bits over those 40 samples. No duplicate event
-occurred, so no full-range exception was required. Where a single duplicate
-does occur, the checker permits it only if the observed prefixes cover both
-0 and 65536; it never retries the run to manufacture an acceptable trace. These statistics describe the recorded seed
-and run, not hardcoded future values or a timing benchmark. The 15,200 valid
-legitimate reads included 3,800 observations during livepatch transitions and
-zero rejections. Final teardown disabled the livepatch and unloaded current and
-predecessor without leaks.
+\texttt{0x2a6} to \texttt{0x10026}. The 39 distinct offset values have empirical
+Shannon entropy 5.271928094887363 bits across 40 observations. This is a
+finite-sample repeat-frequency statistic capped by $\log_2 40 = 5.322$ bits,
+not the mechanism's design entropy.
+
+Under the nominal independent uniform-choice model, one prefix slot draw
+contributes $\log_2 4097 = 12.0004$ bits. If a generation has $N$ spacers, their
+extents contribute $N\log_2 4097$ further bits and the 0--8 count contributes
+$\log_2 9 = 3.1699$ bits. Since $\mathrm{E}[N]=4$, the spacer contribution is
+51.1713 bits in expectation and prefix-plus-spacer choice space is 63.1717 bits
+per generation. These are design-space calculations, not measurements of the
+recoverable 32-bit xorshift state or a cryptographic secrecy claim.
+
+No duplicate event occurred, so no full-range exception was required. Where a
+single duplicate does occur, the checker permits it only if the observed
+prefixes cover both 0 and 65536 and no period-3 recurrence exists; it never
+retries the run to manufacture an acceptable trace. These statistics describe
+the recorded seed and run, not hardcoded future values or a timing benchmark.
+The worker records give exactly $3855+3825+3714+3806=15{,}200$ valid legitimate
+reads and $950+953+947+950=3{,}800$ observations during livepatch transitions,
+with zero rejections. Final teardown disabled the livepatch and unloaded current
+and predecessor without leaks.
 
 \subsection{Default Unlimited Stream}
 
@@ -760,9 +795,14 @@ With no \texttt{evasive\_cycles} option (\texttt{evasive\_cycles=0}), the
 scheduler completed the same five-generation controls and then continued on
 its own. Local timed runs exceeded generation 12 and repeatedly reported
 \texttt{live\_generation\_modules=2}, with healthy generations and adjacent
-address checks still passing. One run reached generation 91 before the
-external 90-second QEMU timeout. This demonstrates a genuinely unbounded
-scheduler and bounded resident module set for that observation period, not an
+address checks still passing. In the archived randomized run with both spacers
+and prefixes enabled (seed \texttt{0x60dca58d}), the scheduler completed
+generation 64 before the external 90-second QEMU timeout, with lp\_64 healthy
+and only lp\_64/lp\_63 resident. Generation 65 was mid-load when supervision
+terminated QEMU and is not counted as completed. This replaces the older,
+pre-randomization generation-91 observation rather than presenting that
+historical number as current evidence. It demonstrates a genuinely unbounded
+scheduler and bounded resident module set for this observation period, not an
 hours-long durability guarantee or a cadence benchmark. The external timeout
 is test supervision, not a new generation cap.
 

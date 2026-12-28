@@ -19,6 +19,9 @@ for path in ("build/offset-stats.json", "build/offset-replay-stats.json"):
     assert data["repeat_allowed"]
     assert data["duplicate_events"] == 0 or data["full_prefix_range"]
     assert data["period_3_cycle"] == "absent"
+    assert data["design_prefix_slots"] == 4097
+    assert data["design_prefix_entropy_bits"] > 12
+    assert data["sample_entropy_cap_bits"] >= data["shannon_entropy_bits"]
     assert data["seed"]
 assert json.loads(Path("build/offset-replay-stats.json").read_text())[
     "replay_entry_offsets_match"] is True

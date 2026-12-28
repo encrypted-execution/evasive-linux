@@ -138,23 +138,40 @@ either table. They are not current CI truths or outputs of the present
 continuous scheduler.
 
 Exact current behavioral excerpts distinguish an earlier five-placement
-lifecycle baseline from this randomized-allocation revision. The bounded trace
-has 40 healthy generations, 39 traps, 38 reclamations, 40 distinct full entry
-addresses, and no period-3 cycle. Entry offsets range from `0x2a6` to
-`0x10026`, with 39 distinct values and empirical Shannon entropy 5.272 bits over
-the 40-entry sample. Prefix sizes span 304 to 65200 bytes. One duplicate event
-is permitted only when the recorded prefix includes both 0 and 65536; the
-analysis does not retry for an aesthetically clean trace. the analysis preserves the template's nonzero alignment
-residue rather than treating absolute offset as a multiple of 16. Its protected
-phase counts `1 + 1 + 4 + 64 = 70`, all rejected with `hits=70 sequence=70`;
-the unprotected stale-body phase is 64/64 successful with zero hits, and the
-static-address banner control succeeds. The separate unlimited-stream check
-requires generation 12, retirement through generation 10, and no
-self-termination, with all later resident observations at two. The paper also
-identifies real pre-commit registration failure, separately injected
-post-convergence arm failure, and demo 01's exact baseline/final equality and
-completed unload. These are behavioral development-run results, not new
-microbenchmarks.
+lifecycle baseline from this randomized-allocation revision. **The complete
+40-generation log, its exact replay, and the randomized unbounded log are
+archived under [`evidence/randomized-64k-2026-12-28/`](evidence/randomized-64k-2026-12-28/README.md)
+with repository-local hashes**, so verification does not depend on expiring CI
+artifacts. The bounded trace has 40 healthy generations, 39 traps, 38
+reclamations, 40 distinct full entry addresses, zero duplicate events, and no
+period-3 cycle. Entry offsets range from `0x2a6` to `0x10026`, with 39 distinct
+values and empirical Shannon entropy 5.271928094887363 bits over the 40-entry
+sample. This finite-sample statistic has a 5.321928094887363-bit ceiling; it is
+not the mechanism's entropy. The nominal design uses 4097 prefix slots
+(`log2(4097) = 12.0004` bits), plus `N*log2(4097)` bits for `N` spacer extents
+and `log2(9)` bits for the count. With a uniform 0–8 count, prefix plus spacer
+choice space is 63.1717 bits in expectation. These are nominal choice-space
+calculations, not secrecy or unrecoverable-state claims: the 32-bit schedule
+state is recoverable and its seed and addresses are logged.
+
+Prefix sizes span 304 to 65200 bytes. One duplicate event is permitted only when
+the recorded prefixes include both 0 and 65536 and period-3 is absent; analysis
+does not retry for an aesthetically clean trace and rejects two repeat events.
+The analysis preserves the template's nonzero alignment residue rather than
+treating absolute offset as a multiple of 16. Worker calls total exactly
+`3855 + 3825 + 3714 + 3806 = 15200`, with exactly
+`950 + 953 + 947 + 950 = 3800` in-transition observations and zero legitimate
+rejections. The protected phases count `1 + 1 + 4 + 64 = 70`, all rejected with
+`hits=70 sequence=70`; the unprotected stale-body phase is 64/64 successful
+with zero hits, and the static-address banner control succeeds. The separate
+unlimited-stream check requires generation 12, retirement through generation
+10, and no self-termination, with all later resident observations at two. The
+archived randomized run completed generation 64 before external timeout;
+partially loaded generation 65 is not counted. The older generation-91 result
+is pre-randomization and is not current evidence. The paper also identifies real
+pre-commit registration failure, separately injected post-convergence arm
+failure, and demo 01's exact baseline/final equality and completed unload.
+These are behavioral development-run results, not new microbenchmarks.
 
 The pinned-source workflow and assertions in `scripts/assert-demo-01.sh` and
 `scripts/assert-demo-03.sh` define independent reproduction. Successful runs

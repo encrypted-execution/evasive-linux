@@ -1,0 +1,2 @@
+# Preserve verbatim QEMU serial records, including CR and ANSI padding.
+paper/evidence/**/*.log whitespace=-trailing-space
