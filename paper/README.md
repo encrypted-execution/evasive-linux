@@ -8,14 +8,17 @@ is the project, not an affiliation), ORCID
 [0009-0002-4098-4377](https://orcid.org/0009-0002-4098-4377), CC BY 4.0.
 Manuscript version 2.0: the continuous runtime revision.
 
-## Archival status (separate from this live draft)
+## Archival status
 
-Earlier versions were published on Zenodo (CC BY 4.0). For those archival
-versions, cite the concept DOI, which always resolves to the latest published
-version:
+Published on Zenodo (CC BY 4.0). Cite the concept DOI, which always
+resolves to the latest published version:
 DOI [10.5281/zenodo.25402888](https://doi.org/10.5281/zenodo.25402888).
 
 Versions:
+- **v2.0** (December 28, 2026):
+  DOI [10.5281/zenodo.25729506](https://doi.org/10.5281/zenodo.25729506).
+  Continuous runtime revision: continuous scheduler, bounded reclamation,
+  and randomized entry placement.
 - **v1.1** (December 21, 2026, 15 pages):
   DOI [10.5281/zenodo.25502594](https://doi.org/10.5281/zenodo.25502594).
   Blocking honey-trap (`-EACCES`; the superseded body never runs, the
@@ -35,15 +38,17 @@ Note: the author name in this source was corrected post-publication
 from "Archis Gore" to "Archishmat Gore" for consistency with the
 Zenodo record. The v1.0 PDF on Zenodo is unchanged.
 
-### Manuscript 2.0 — continuous runtime revision (not a new publication)
+### Manuscript 2.0 — continuous runtime revision (published December 28, 2026)
 
 The December 27 v1.2 corrections established the independent affiliation,
 THCon v1.1 record, and merged-commit citations. They described the then-current
 finite five-generation implementation and removed "Continuous" from that
 draft's title. The later scheduler, randomized-placement, and bounded-reclaim
 implementation made continuous operation real; manuscript 2.0 therefore
-retains the archival corrections while using the continuous title again. This
-live manuscript does not publish or silently revise either Zenodo artifact.
+retains the archival corrections while using the continuous title again. Version 2.0
+was published on Zenodo on December 28, 2026 (DOI
+[10.5281/zenodo.25729506](https://doi.org/10.5281/zenodo.25729506));
+it does not silently revise earlier Zenodo artifacts.
 
 The working source documents random replacement-entry placement as well as
 continuous replacement and bounded reclamation. Each iteration loads a seeded
@@ -60,8 +65,9 @@ Function-body instructions are unchanged. Mid-body offsets have no independent
 randomization guarantee, and the trap applies only to entry calls into that
 retained predecessor. Lifecycle properties from PR #11 are retained as an
 earlier baseline, not mislabeled as proof of whole-kernel randomization.
-Manuscript 2.0 identifies this as the continuous runtime revision rather than
-creating a new Zenodo version.
+Manuscript 2.0 is the continuous runtime revision, published as Zenodo
+version 2.0 (DOI
+[10.5281/zenodo.25729506](https://doi.org/10.5281/zenodo.25729506)).
 
 The preceding continuous-replacement scheduler baseline was merged in
 [PR #15](https://github.com/encrypted-execution/evasive-linux/pull/15) at commit
@@ -69,19 +75,19 @@ The preceding continuous-replacement scheduler baseline was merged in
 [final PR run](https://github.com/encrypted-execution/evasive-linux/actions/runs/52252596287)
 passed: demo 01, demo 02, demo 03 lifecycle/stress/stale-call/failure controls,
 and static checks. The subsequent allocator-randomization and ELF-prefix work
-is a later revision, not evidence from that older commit. This draft keeps
-those revision-specific outcomes separate and implies no new archival
-publication.
+is a later revision, not evidence from that older commit. Version 2.0
+keeps those revision-specific outcomes separate; it is the archival
+publication of this revision (DOI
+[10.5281/zenodo.25729506](https://doi.org/10.5281/zenodo.25729506)).
 
 The source previously added the Discussion paragraph "The same idea at other
 layers", covering the PHP reference implementation, encrypted-linux, and
 future JavaScript work. Manuscript 2.0 preserves the corrected independent
 affiliation, THCon record (v1.1, above), and cited implementation commit (PR #11
 merged at `f07542348dcd04067742ca55ff6cb41906a6ce1f`; the previously cited
-`e49ad43` is not in this repository's history). **No new Zenodo version,
-archival DOI, THCon submission, or other publication is created by this live
-draft.** Publishing it would require a separate, explicit versioned release
-under the existing concept DOI.
+`e49ad43` is not in this repository's history). **Version 2.0 was published on Zenodo on December 28, 2026 (DOI
+[10.5281/zenodo.25729506](https://doi.org/10.5281/zenodo.25729506)),
+under the existing concept DOI.**
 
 Building note: on recent macOS, TeX Live's universal `biber` can fail
 with "extracting arm64 binary with lipo failed". Use the native Homebrew
@@ -91,7 +97,7 @@ binary.
 
 ## Files
 
-- `main.tex` — the live paper draft.
+- `main.tex` — the paper source (version 2.0).
 - `refs.bib` — BibTeX bibliography, including exact implementation and
   reproduction-provenance references.
 - `Makefile` — convenience targets (`make`, `make clean`).
@@ -196,4 +202,5 @@ coverage, timing, or whole-kernel function-coverage validation.
   lands in the repo, it belongs in the Design section.
 - Publishing any later correction requires a separate new Zenodo version
   under the same concept DOI. Do not silently alter v1.0/v1.1, reuse their
-  versioned DOIs, or describe commits in this live draft as a publication.
+  versioned DOIs, or describe later commits as a publication unless they
+  are released as a new Zenodo version.
