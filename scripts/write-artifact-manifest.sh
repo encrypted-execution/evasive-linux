@@ -9,19 +9,19 @@ case "${MODE}" in
     demo-01)
         INITRD=build/rootfs.cpio.gz
         BUILD="bash scripts/build-livepatch-demo.sh"
-        BOOT="bash scripts/run-qemu.sh"
+        BOOT="bash scripts/run-qemu.sh 2>&1 | tee build/qemu-01.log"
         ASSERT="bash scripts/assert-demo-01.sh build/qemu-01.log"
         ;;
     demo-02)
         INITRD=build/rootfs-double.cpio.gz
         BUILD="bash scripts/build-double-livepatch-demo.sh"
-        BOOT="INITRD=${INITRD} bash scripts/run-qemu.sh"
+        BOOT="INITRD=${INITRD} bash scripts/run-qemu.sh 2>&1 | tee build/qemu-02.log"
         ASSERT="DISTINCT addresses + baseline_restored=exact in build/qemu-02.log"
         ;;
     continuous)
         INITRD=build/rootfs-continuous.cpio.gz
         BUILD="bash scripts/build-continuous-demo.sh"
-        BOOT="TIMEOUT=240 INITRD=${INITRD} APPEND='console=ttyS0 panic=5 loglevel=7 no_hash_pointers evasive_cycles=8 evasive_interval_ms=25' bash scripts/run-qemu.sh"
+        BOOT="TIMEOUT=240 INITRD=${INITRD} APPEND='console=ttyS0 panic=5 loglevel=7 no_hash_pointers evasive_cycles=8 evasive_interval_ms=25' bash scripts/run-qemu.sh 2>&1 | tee build/qemu-03.log"
         ASSERT="bash scripts/assert-demo-03.sh success build/qemu-03.log && bash scripts/assert-demo-03.sh negative build/qemu-03.log"
         ;;
     *)
@@ -57,7 +57,12 @@ BASE_IMAGE=$(awk '/^FROM /{print $NF}' docker/Dockerfile.kbuild)
     echo "reproduce_boot=${BOOT}"
     echo "reproduce_assert=${ASSERT}"
     if [ "${MODE}" = continuous ]; then
-        echo "reproduce_unbounded_boot=TIMEOUT=90 SMP=4 INITRD=${INITRD} APPEND='console=ttyS0 panic=5 loglevel=7 no_hash_pointers evasive_interval_ms=1' bash scripts/run-qemu.sh"
+        echo "reproduce_offset_trace_boot=TIMEOUT=300 SMP=4 INITRD=${INITRD} APPEND='console=ttyS0 panic=5 loglevel=7 no_hash_pointers evasive_cycles=40 evasive_interval_ms=25' bash scripts/run-qemu.sh 2>&1 | tee build/qemu-03-offsets.log"
+        echo "reproduce_offset_stats=python3 scripts/analyze-offsets.py build/qemu-03-offsets.log --generations 40 --json build/offset-stats.json"
+    echo "offset_evidence_hashes=build/offset-evidence.sha256 (generated after trace and replay; not part of primary build hashes)"
+        printf '%s\n' "reproduce_offset_replay_boot=TRACE_SEED=\$(sed -n 's/.*\\[ENTROPY\\] input_seed=\\(0x[0-9a-fA-F]*\\).*/\\1/p' build/qemu-03-offsets.log | head -1); TIMEOUT=300 SMP=4 INITRD=${INITRD} APPEND=\"console=ttyS0 panic=5 loglevel=7 no_hash_pointers evasive_cycles=40 evasive_interval_ms=25 evasive_seed=\${TRACE_SEED}\" bash scripts/run-qemu.sh 2>&1 | tee build/qemu-03-offsets-replay.log"
+        echo "reproduce_offset_replay_stats=python3 scripts/analyze-offsets.py build/qemu-03-offsets-replay.log --expect-offsets build/qemu-03-offsets.log --generations 40 --json build/offset-replay-stats.json"
+        echo "reproduce_unbounded_boot=TIMEOUT=90 SMP=4 INITRD=${INITRD} APPEND='console=ttyS0 panic=5 loglevel=7 no_hash_pointers evasive_interval_ms=1' bash scripts/run-qemu.sh 2>&1 | tee build/qemu-03-unbounded.log"
         echo "reproduce_unbounded_assert=bash scripts/assert-demo-03.sh continuous build/qemu-03-unbounded.log"
     fi
     echo "runtime_coverage=QEMU x86_64 TCG; logs are runtime evidence; host static tests are not SMP/fault injection proof"

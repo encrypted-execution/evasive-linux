@@ -15,7 +15,40 @@ CC_BIN="${CC:-cc}"
 "${CC_BIN}" -std=c99 -Wall -Wextra -Werror \
     scripts/instantiate-lp.c -o "${TEST_TMP}/instantiate-lp"
 python3 tests/instantiator_policy_test.py "${TEST_TMP}"
+python3 tests/offset_analysis_test.py "${TEST_TMP}" "${REPO_ROOT}"
 python3 tests/repository_checks.py "${REPO_ROOT}"
+
+SUCCESS_LOG="${TEST_TMP}/demo-03-success-08.log"
+printf '[MODE] protected\n[ENV] online CPUs: 0-3\n[SCHEDULER] evasive_cycles=8 interval_ms=25\n' > "${SUCCESS_LOG}"
+for nn in $(seq -f '%02g' 1 8); do
+    printf 'evasive-linux lp_%s: new_func at ffffffffc1%s000\n' "${nn}" "${nn}" >> "${SUCCESS_LOG}"
+    printf '[Gen %s] health name=lp_%s state=ready transition_complete=1 timed_out=0 optimized=0\n' "${nn}" "${nn}" >> "${SUCCESS_LOG}"
+done
+for nn in $(seq -f '%02g' 2 8); do
+    printf 'evasive-linux lp_%s: HONEY-TRAP armed at ffffffffc0%s000\n' "${nn}" "$((10#${nn} - 1))" >> "${SUCCESS_LOG}"
+done
+for nn in $(seq -f '%02g' 1 6); do
+    printf '[RETIRE] lp_%s unloaded after lp_08 convergence\n' "${nn}" >> "${SUCCESS_LOG}"
+done
+cat >> "${SUCCESS_LOG}" <<'EOF'
+[RESIDENT] live_generation_modules=2 current=lp_08 trapped_predecessor=lp_07
+probe-health controls optimized=reject unoptimized=accept
+[STRESS] multi-vCPU legitimate in-transition calls: OK calls=80 transition_observations=20 rejected=0
+[SUCCESS] legit caller reaches current generation: OK
+[SUCCESS] userland workload: OK
+[CLEANUP] lp_08 transition=complete
+[CLEANUP] unload=complete
+[DEMO03] all in-guest assertions: PASS
+Demo complete
+EOF
+bash scripts/assert-demo-03.sh success "${SUCCESS_LOG}"
+sed 's/lp_01/lp_1/g; s/\[Gen 01\]/[Gen 1]/' "${SUCCESS_LOG}" \
+    > "${TEST_TMP}/demo-03-success-missing-zero.log"
+if bash scripts/assert-demo-03.sh success "${TEST_TMP}/demo-03-success-missing-zero.log" >/dev/null 2>&1; then
+    echo "FAIL: demo-03 success accepted missing lp_01 evidence" >&2
+    exit 1
+fi
+echo "demo-03 padded generation and missing-zero negative control: PASS"
 
 cat > "${TEST_TMP}/demo-01-good.log" <<'EOF'
 [1] Capture real baseline
@@ -67,5 +100,21 @@ if bash scripts/assert-demo-03.sh continuous "${TEST_TMP}/continuous-bad.log" >/
     exit 1
 fi
 echo "continuous corrupted-health negative control: PASS"
+cat > "${TEST_TMP}/spacer-fault-good.log" <<'EOF'
+evasive spacer sp01: allocation carrier loaded
+[SPACER_FAULT] injected load failure at sp02
+[RECLAIM] sp01 references-drained attempts=1
+[SPACER_FAULT] both generation-independent spacer identities absent
+[SPACER_FAULT] spacer carrier files removed
+[SPACER_FAULT] injected batch cleanup and no-leak control: PASS
+EOF
+bash scripts/assert-demo-03.sh spacer-fault "${TEST_TMP}/spacer-fault-good.log"
+sed 's/carrier files removed/carrier files retained/' \
+    "${TEST_TMP}/spacer-fault-good.log" > "${TEST_TMP}/spacer-fault-bad.log"
+if bash scripts/assert-demo-03.sh spacer-fault "${TEST_TMP}/spacer-fault-bad.log" >/dev/null 2>&1; then
+    echo "FAIL: spacer assertions accepted a leaked carrier file" >&2
+    exit 1
+fi
+echo "spacer leaked-carrier negative control: PASS"
 bash tests/artifact-manifest-policy-test.sh
 echo "Static/unit validation: PASS (no SMP or runtime-fault coverage claimed)"

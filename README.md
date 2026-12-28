@@ -5,14 +5,20 @@
 
 A Linux livepatch **research demo** for moving-target defense and
 honey-trapping superseded code. The current implementation has a
-**continuous scheduler**: one reusable livepatch carrier is instantiated as
-`lp_01`, `lp_02`, … on a configurable cadence. Each successor converges,
-arms its predecessor trap, and permits older probes/text to be reclaimed.
-The steady-state resident set is the current generation and its immediate
-predecessor; a third can be transiently present while a new generation loads.
-These are allocator placements, **not fresh PRNG-driven
-shuffles** or an instruction-permutation engine. Larger function coverage
-and an actual seeded placement policy remain research questions.
+**continuous scheduler and randomized replacement entry addresses**. Before
+each generation, it loads 0–8 random NOBITS spacer modules. It then instantiates
+the carrier with a fresh random 0–4096-byte NOP prefix, in 16-byte steps, before
+the replacement body. The spacers are unloaded after convergence; auxiliary
+resources are drained on every checked failure path.
+
+The steady-state livepatch resident set is the current generation and its
+immediate predecessor; a third can be transiently present while a new
+replacement loads. A logged `/dev/urandom` seed makes each run reproducible
+through `evasive_seed=0x...`. This randomizes module allocation and function
+entry placement; it does **not** randomize the function body's instructions.
+Mid-body gadget offsets receive no independent randomization guarantee. The
+trap still covers only the retained immediate predecessor's **entry call**, not
+arbitrary entries into stale bodies or reclaimed historical addresses.
 
 Calls through a trapped stale entry are refused (`-EACCES`) without running
 the stale body. Probe handlers maintain an atomic hit count and bounded raw
@@ -46,7 +52,11 @@ attacker: call to … returned -13, stale code output: ''
 
 The stale pointer was trapped, all repeated calls were refused, and the
 persistent counter proves actual probe execution. The superseded code never
-ran.
+ran. The separate address analysis reports the seed, full-address
+distinctness, and actual offset statistics; for the validated local
+40-generation trace these were `min=0x196`, `max=0x10c6`, Shannon entropy
+`5.272 bits`, `distinct_entry_addresses=40`, and `period_3_cycle=absent`.
+Those are sample observations, not hardcoded expectations for future runs.
 
 For the bounded CI-style demonstration (eight generations, then attack and
 teardown controls), use:
@@ -200,13 +210,23 @@ randomization controls enabled:
 
 On top of it, one generic carrier (`livepatches/lp_runtime.c`) is built as
 `lp_runtime.ko`. On every cycle, a small checked instantiator copies that
-artifact to `lp_NN.ko`, changes only `__this_module.name` inside the expected
-`.gnu.linkonce.this_module` ELF section, and supplies `generation=N`. Every
-other byte is identical. Each loader instance therefore has a real distinct
-module/livepatch identity and a fresh replacement-text allocation; filenames
-alone are not treated as proof of that identity. No in-guest compiler or
-private livepatch-core changes are needed. Addresses remain ordinary module
-allocator outcomes, **not fresh PRNG-driven shuffles**.
+artifact to `lp_NN.ko`, rewrites `__this_module.name` in
+`.gnu.linkonce.this_module`, and supplies `generation=N`. For livepatch
+replacement text, `--text-pad-bytes` inserts NOP bytes before the executable
+text section while fixing section headers, symbols, and supported PC-relative
+and absolute relocations. Full randstruct remains enabled; no fixed module
+structure layout or in-guest compiler is assumed. Spacer images instead use
+`--template-name spacer_template` and extend only a verified singleton NOBITS
+`.evasive_spacer` section, without NOP insertion or file growth. Each loader
+instance has a real distinct module/livepatch identity, not merely a copied
+filename.
+
+The 32-bit xorshift schedule is deterministic from a single random seed logged
+at boot, which permits exact regression replay with `evasive_seed=0x...`.
+Every generation derives its own independent spacer count (0–8), spacer NOBITS
+pad (0–4096 bytes), and carrier prefix (same range in 16-byte steps). These
+choices perturb overall allocation and entry placement. They do not alter
+function-body instructions or independently randomize mid-body gadget offsets.
 
 The default `evasive_cycles=0` has **no generation limit**. After the first
 five iterations demonstrate every control, the interactive scheduler keeps
@@ -233,6 +253,11 @@ and whose attacker joins before teardown; arbitrary new direct calls into
 NN-2 during probe retirement/unload are not serialized by this mechanism.
 `attacker.ko` deliberately invokes the current trapped predecessor in
 bounded workloads;
+Spacers are auxiliary modules, not extra livepatch generations. After NN
+converges, the entire active batch is unloaded and its files removed. The same
+cleanup runs on preparation/loading errors, with an exit trap as a final
+fallback. No spacer is retained in the generation-resident-set invariant.
+
 protected calls return `-EACCES`, while identical unprotected calls execute
 the old body.
 
@@ -268,7 +293,7 @@ The current generation/probe lifecycle is deliberately ordered:
    `printk` or `%pS` symbolization. It increments a monotonic counter and
    stores a raw return address in a bounded spinlock-protected ring.
    `health`, `hit_count`, and `last_hit` in
-   `/sys/module/lp_02/parameters/` provide deferred CI-visible evidence.
+   `/sys/module/lp_NN/parameters/` provide deferred CI-visible evidence.
 5. **Exercise concurrent legitimate traffic.** Four CPU-affined processes
    repeatedly read `/proc/cmdline` across all transitions on a four-vCPU
    QEMU boot. Any `-EACCES`, invalid output, or zero in-transition
@@ -348,6 +373,8 @@ unprotected, and failure-injection boots of the same artifacts:
 | protected | **success** | eight placements; seven converged/armed traps; six retirements; distinct lp_07/lp_08 placement; optimized rejected and unoptimized accepted controls; four-vCPU legitimate in-transition reads with zero rejection; current-generation/userland correctness; bounded joinable unloads |
 | protected | **negative** | KASLR active; all 70 stale calls return `-EACCES` without stale output; exact per-phase atomic hit deltas and total 70; immediate/delayed/repeated unload; no synchronous probe logging; static-layout read misses |
 | control: `nokaslr evasive_unprotected` | **control** | the same stale workloads execute old output and static-layout read returns `Linux version …`; no trap counts; protected negative assertions must fail |
+| 40-generation address trace | **offset analysis** | all 40 entry addresses distinct, no period-3 cycle; 16-byte alignment residue checked; min/max offset and Shannon entropy emitted; seed retained for replay |
+| unbounded scheduler | **continuous** | generation 12 reached without self-termination; retirement beyond generation 10 observed; every later resident observation retains exactly two generations; spacers drained after every convergence |
 | `evasive_fault` | **failure injection** | actual invalid kprobe registration fails before new-patch commit and preserves lp_01; injected post-convergence arm failure produces terminal non-ready health and no `GENERATION_READY` |
 
 Full QEMU jobs—not host static checks—provide SMP, stale-fault, and lifecycle
@@ -513,7 +540,8 @@ evasive-linux/
 ├── livepatches/
 │   ├── Makefile                     # obj-m += lp1 lp2 lp_runtime attacker
 │   ├── lp1.c, lp2.c                 # demo 02 — two named replacements
-│   ├── lp_runtime.c                 # demo 03 — reusable lifecycle + retirement + hit telemetry
+│   ├── lp_runtime.c                 # reusable lifecycle, offset telemetry and retire controls
+│   ├── spacer_template.c            # real NOBITS allocator-perturbation carrier
 │   ├── evasive_lifecycle.h          # exact policy shared with host unit test
 │   ├── attacker.c                   # bounded joinable stale-call dispatcher
 │   └── layout_attacker.c            # negative test — reads a hardcoded address
@@ -523,6 +551,8 @@ evasive-linux/
 │   ├── build-livepatch-demo.sh      # demo 01 orchestrator (exact revert)
 │   ├── build-double-livepatch-demo.sh # demo 02
 │   ├── build-continuous-demo.sh     # reusable carrier + actual runtime initramfs
+│   ├── instantiate-lp.c             # checked identity, text-prefix/NOBITS and relocation rewriting
+│   ├── analyze-offsets.py           # distinctness, period, residue and entropy evidence
 │   ├── demo-0*-init.sh              # actual initramfs scripts, not unexecuted templates
 │   ├── run-qemu.sh                  # env: KERNEL, INITRD, APPEND, TIMEOUT, MEM, SMP
 │   ├── assert-demo-01.sh / assert-demo-03.sh # positive + negative assertions
@@ -546,7 +576,7 @@ evasive-linux/
 | Current implementation scope | Per-build (one dialect per image) | Continuous one-function replacement, with current+predecessor retention |
 | Defense | Stale tooling can't compile or run | Entry calls through trapped stale pointers are refused (`-EACCES`); published addresses can be defeated by boot KASLR |
 | Telemetry | None (silent rejection) | Atomic hit count + bounded raw caller ring via safe status reads |
-| Runtime seed/schedule | `./seed` file (HMAC-SHA256 labels) | Userspace generation cadence; allocator placement, no fresh PRNG shuffle claimed |
+| Runtime seed/schedule | `./seed` file (HMAC-SHA256 labels) | Userspace seeded cadence and entry-placement randomization; no PRNG permutation of function-body instructions claimed |
 
 Both projects share the
 [Encrypted Execution](https://www.encrypted-execution.com) thesis:

@@ -58,7 +58,10 @@ for token in ("module_param(generation, uint, 0444)",
     require(token in source, f"continuous generation/retirement control missing: {token}")
 init = (ROOT / "scripts/demo-03-init.sh").read_text()
 for token in ("stream_generations", "evasive_cycles", "evasive_interval_ms",
-              "lp_runtime.ko", "parameters/retire", "retire_target",
+              "evasive_seed", "evasive_spacer_fail_at", "rng_next",
+              "prepare_spacers", "cleanup_spacers", "SPACER_FAULT",
+              "trap cleanup_spacers EXIT", "text_pad_bytes", "lp_runtime.ko",
+              "spacer_template.ko", "parameters/retire", "retire_target",
               "unload_replaced_module", "unload_attempt", "resident_expected",
               'if [ "${MAX_CYCLES}" = "1" ]'):
     require(token in init, f"continuous scheduler control missing: {token}")
@@ -69,6 +72,27 @@ require(init.index('while [ -d "/sys/module/${unload_name}" ]') <
         "replaced-module release has no bounded retry loop")
 require('references-drained attempts=${unload_attempt}' in init,
         "replaced-module release is not evidenced")
+require(init.index('GEN_HEALTH=$(health "${LAST_NN}")') <
+        init.index("cleanup_spacers || {") < init.index('case "${GEN_HEALTH}" in'),
+        "spacers are not torn down between convergence and health acceptance")
+disable_wait = init.split("wait_disabled_gone()", 1)[1].split("cleanup_generation_modules()", 1)[0]
+require("continue" not in disable_wait,
+        "active-transition wait bypasses its bounded increment/sleep")
+require("entry_offset=0x%lx" in source,
+        "per-generation physical entry offsets are not recorded")
+require((ROOT / "scripts/analyze-offsets.py").is_file(),
+        "offset uniqueness/period/entropy analysis is missing")
+require((ROOT / "scripts/hash-offset-evidence.sh").is_file(),
+        "post-generation offset evidence hashing is missing")
+manifest = (ROOT / "scripts/write-artifact-manifest.sh").read_text()
+for name in ("reproduce_unbounded_boot", "reproduce_offset_trace_boot",
+             "reproduce_offset_replay_boot", "BOOT="):
+    field = next((line for line in manifest.splitlines()
+                  if name in line and "scripts/run-qemu.sh" in line), None)
+    require(field and "tee build/" in field,
+            f"reproduction boot command does not produce its asserted log: {name}")
+require("0x[0-9a-fA-F]" in manifest,
+        "manifest seed extractor does not accept uppercase hexadecimal")
 instantiator = (ROOT / "scripts/instantiate-lp.c").read_text()
 for token in (".gnu.linkonce.this_module", "TEMPLATE_NAME", "matches != 1"):
     require(token in instantiator, f"scoped instantiator identity not pinned: {token}")
@@ -113,6 +137,9 @@ require("two-generation resident set" in readme,
         "bounded current+predecessor retention is not documented")
 require("no generation limit" in readme,
         "default continuous mode is not documented")
-require("not fresh prng-driven shuffles" in readme,
-        "allocator placement is still overstated as fresh PRNG shuffling")
+require("does **not** randomize the function body's instructions" in readme,
+        "entry randomization is overstated as instruction-body scrambling")
+for token in ("evasive_seed", "0–8", "nop prefix", "16-byte steps",
+              "trap still covers only the retained immediate predecessor's **entry call**"):
+    require(token.lower() in readme, f"randomization scope not documented: {token}")
 print("workflow/source/supply-chain/reproduction checks: PASS")

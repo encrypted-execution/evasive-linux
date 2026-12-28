@@ -9,5 +9,6 @@
 obj-m += lp1.o
 obj-m += lp2.o
 obj-m += lp_runtime.o
+obj-m += spacer_template.o
 obj-m += attacker.o
 obj-m += layout_attacker.o

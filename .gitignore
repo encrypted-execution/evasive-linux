@@ -25,3 +25,9 @@ livepatches/.tmp_versions/
 *.swo
 .vscode/
 .idea/
+
+# Generated Python and LaTeX bookkeeping
+__pycache__/
+*.py[cod]
+*.fdb_latexmk
+*.fls
