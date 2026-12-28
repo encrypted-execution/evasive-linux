@@ -7,7 +7,7 @@ A Linux livepatch **research demo** for moving-target defense and
 honey-trapping superseded code. The current implementation has a
 **continuous scheduler and randomized replacement entry addresses**. Before
 each generation, it loads 0–8 random NOBITS spacer modules. It then instantiates
-the carrier with a fresh random 0–4096-byte NOP prefix, in 16-byte steps, before
+the carrier with a fresh random 0–65536-byte NOP prefix, in 16-byte steps, before
 the replacement body. The spacers are unloaded after convergence; auxiliary
 resources are drained on every checked failure path.
 
@@ -54,7 +54,7 @@ The stale pointer was trapped, all repeated calls were refused, and the
 persistent counter proves actual probe execution. The superseded code never
 ran. The separate address analysis reports the seed, full-address
 distinctness, and actual offset statistics; for the validated local
-40-generation trace these were `min=0x196`, `max=0x10c6`, Shannon entropy
+40-generation trace these were `min=0x2a6`, `max=0x10026`, Shannon entropy
 `5.272 bits`, `distinct_entry_addresses=40`, and `period_3_cycle=absent`.
 Those are sample observations, not hardcoded expectations for future runs.
 
@@ -224,7 +224,7 @@ filename.
 The 32-bit xorshift schedule is deterministic from a single random seed logged
 at boot, which permits exact regression replay with `evasive_seed=0x...`.
 Every generation derives its own independent spacer count (0–8), spacer NOBITS
-pad (0–4096 bytes), and carrier prefix (same range in 16-byte steps). These
+pad (0–65536 bytes), and carrier prefix (same range in 16-byte steps). These
 choices perturb overall allocation and entry placement. They do not alter
 function-body instructions or independently randomize mid-body gadget offsets.
 
@@ -373,7 +373,7 @@ unprotected, and failure-injection boots of the same artifacts:
 | protected | **success** | eight placements; seven converged/armed traps; six retirements; distinct lp_07/lp_08 placement; optimized rejected and unoptimized accepted controls; four-vCPU legitimate in-transition reads with zero rejection; current-generation/userland correctness; bounded joinable unloads |
 | protected | **negative** | KASLR active; all 70 stale calls return `-EACCES` without stale output; exact per-phase atomic hit deltas and total 70; immediate/delayed/repeated unload; no synchronous probe logging; static-layout read misses |
 | control: `nokaslr evasive_unprotected` | **control** | the same stale workloads execute old output and static-layout read returns `Linux version …`; no trap counts; protected negative assertions must fail |
-| 40-generation address trace | **offset analysis** | all 40 entry addresses distinct, no period-3 cycle; 16-byte alignment residue checked; min/max offset and Shannon entropy emitted; seed retained for replay |
+| 40-generation address trace | **offset analysis** | all 40 entry addresses distinct, no period-3 cycle; prefix min/max/span and Shannon entropy emitted; alignment residue and recorded-seed replay checked. At most one duplicate is allowed only when the actual prefixes cover both 0 and 65536; repeats are not hidden or retried away |
 | unbounded scheduler | **continuous** | generation 12 reached without self-termination; retirement beyond generation 10 observed; every later resident observation retains exactly two generations; spacers drained after every convergence |
 | `evasive_fault` | **failure injection** | actual invalid kprobe registration fails before new-patch commit and preserves lp_01; injected post-convergence arm failure produces terminal non-ready health and no `GENERATION_READY` |
 

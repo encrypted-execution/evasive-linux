@@ -349,7 +349,7 @@ def main() -> None:
 
     rich = elf_fixture()
     source.write_bytes(rich)
-    for pad in range(0, 4097, 16):
+    for pad in range(0, 65537, 16):
         subprocess.run([tool, "--text-pad-bytes", str(pad), source, target, "lp_08"],
                        check=True, capture_output=True, text=True)
         assert_padding(rich, target.read_bytes(), pad)
@@ -359,17 +359,17 @@ def main() -> None:
     assert_padding(rich, target.read_bytes(), 32)
     early = early_section_table_fixture()
     source.write_bytes(early)
-    for pad in (16, 4096):
+    for pad in (16, 65536):
         subprocess.run([tool, "--text-pad-bytes", str(pad), source, target, "lp_08"],
                        check=True, capture_output=True, text=True)
         assert_padding(early, target.read_bytes(), pad)
-    print("all 257 NOP prefix sizes, early/late ELF tables, RELA and NOBITS spacer: PASS")
+    print("all 4097 NOP prefix sizes, early/late ELF tables, RELA and NOBITS spacer: PASS")
 
     spacer = spacer_fixture()
     spacer_source = work / "spacer_template.ko"
     spacer_target = work / "sp01.ko"
     spacer_source.write_bytes(spacer)
-    for pad in (0, 16, 160, 4096):
+    for pad in (0, 16, 160, 65536):
         run = subprocess.run(
             [tool, spacer_source, spacer_target, "sp01", "--template-name",
              SPACER_TEMPLATE, "--text-pad-bytes", str(pad)],
@@ -378,9 +378,9 @@ def main() -> None:
         if pad:
             assert f"+{pad} bytes in .evasive_spacer" in run.stdout
             assert "NOP bytes" not in run.stdout
-    print("target-free spacer identity plus 0/16/160/4096 NOBITS-only growth: PASS")
+    print("target-free spacer identity plus 0/16/160/65536 NOBITS-only growth: PASS")
 
-    for index, value in enumerate(("-16", "+16", "1", "15", "4097", "junk", "",
+    for index, value in enumerate(("-16", "+16", "1", "15", "65537", "junk", "",
                                    " 16", "0x10")):
         reject(tool, source, work, rich, f"pad-{index}", value)
     cases: list[tuple[str, bytearray]] = [

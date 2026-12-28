@@ -23,7 +23,7 @@
 #define SPACER_TEMPLATE_NAME "spacer_template"
 #define TARGET_NAME "evasive_lp_runtime_cmdline_show"
 #define MAX_IMAGE_SIZE (64U * 1024U * 1024U)
-#define MAX_TEXT_PAD 4096U
+#define MAX_TEXT_PAD 65536U
 
 #define SHT_SYMTAB 2U
 #define SHT_STRTAB 3U
@@ -851,7 +851,7 @@ int main(int argc, char **argv)
 		fprintf(stderr,
 			"usage: instantiate-lp [--template-name lp_runtime|spacer_template]\n"
 			"                    [--text-pad-bytes N] TEMPLATE.ko OUTPUT.ko NAME\n"
-			"       N must be 0..4096 in 16-byte steps\n");
+			"       N must be 0..65536 in 16-byte steps\n");
 		return 2;
 	}
 	input = positional[0];

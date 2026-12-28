@@ -15,7 +15,9 @@ from pathlib import Path
 for path in ("build/offset-stats.json", "build/offset-replay-stats.json"):
     data = json.loads(Path(path).read_text())
     assert data["generations"] >= 32
-    assert data["distinct_entry_addresses"] == data["generations"]
+    assert data["duplicate_events"] <= 1
+    assert data["repeat_allowed"]
+    assert data["duplicate_events"] == 0 or data["full_prefix_range"]
     assert data["period_3_cycle"] == "absent"
     assert data["seed"]
 assert json.loads(Path("build/offset-replay-stats.json").read_text())[

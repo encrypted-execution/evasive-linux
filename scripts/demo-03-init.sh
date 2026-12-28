@@ -219,7 +219,7 @@ prepare_spacers()
 	echo "[SPACERS] generation=${NEXT_NN} count=${spacer_count}"
 	while [ "${spacer_index}" -le "${spacer_count}" ]; do
 		rng_next
-		padding_bytes=$(((SEED_STATE % 257) * 16))
+		padding_bytes=$(((SEED_STATE % 4097) * 16))
 		spacer_name=$(/bin/busybox printf 'sp%02d' "${spacer_index}")
 		if ! /bin/instantiate-lp /lib/modules/spacer_template.ko "/tmp/${spacer_name}.ko" "${spacer_name}" --template-name spacer_template --text-pad-bytes "${padding_bytes}"; then
 			fail "instantiate spacer ${spacer_name} padding=${padding_bytes}"
@@ -287,7 +287,7 @@ stream_generations()
 			return 1
 		}
 		rng_next
-		text_pad_bytes=$(((SEED_STATE % 257) * 16))
+		text_pad_bytes=$(((SEED_STATE % 4097) * 16))
 		echo "[GEN_PADDING] lp_${nn} text_prefix_bytes=${text_pad_bytes}"
 		if ! /bin/instantiate-lp /lib/modules/lp_runtime.ko "/tmp/lp_${nn}.ko" "lp_${nn}" --text-pad-bytes "${text_pad_bytes}"; then
 			fail "instantiate runtime carrier for generation ${nn}"
