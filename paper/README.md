@@ -3,7 +3,9 @@
 LaTeX source for the evasive-linux preprint:
 *Live-Patching as Moving-Target Defense: Continuous In-Kernel Code
 Re-Randomization with Post-Supersession Honey-Trap Tripwires*,
-Archishmat Gore (Encrypted Execution).
+Archishmat Gore (Independent Researcher,
+[ORCID 0009-0002-4098-4377](https://orcid.org/0009-0002-4098-4377)).
+Manuscript version 2.0: the continuous runtime revision.
 
 ## Archival status (separate from this live draft)
 
@@ -24,34 +26,42 @@ Versions:
 
 Submitted as-is to THCon 2027 (Regular paper); notification
 February 12, 2027, conference April 29–30, 2027, Toulouse.
-The submitted text is Zenodo v1.0; the source in this repository has
-moved on since the submission (see the revision below).
+The submitted text was Zenodo **v1.1**, not v1.0. The source in this
+repository has moved on since the submission (see the revision below).
 
 Note: the author name in this source was corrected post-publication
 from "Archis Gore" to "Archishmat Gore" for consistency with the
 Zenodo record. The v1.0 PDF on Zenodo is unchanged.
 
-### Live draft after archival v1.1 (not a new publication)
+### Manuscript 2.0 — continuous runtime revision (not a new publication)
 
-The working source now documents a continuous userspace scheduler and
-bounded reclamation. One generic livepatch carrier is instantiated each
-cycle with a checked ELF module-identity rewrite. Older probes are retired
-after convergence, then a bounded retry waits for asynchronous module release
-before deleting their carriers. This leaves a steady-state two-generation
-resident set (three transiently while loading), with exact expected identities
-checked after every generation. The default has no generation limit; bounded runs use eight
-generations and perform full control/teardown checks. Lifecycle properties
-from PR #11 are retained as an earlier baseline, not relabeled as a finished
-scheduler. Current placement remains module-allocation behavior, not a fresh
-PRNG-driven permutation or a claim of whole-kernel coverage.
+The working source documents random replacement-entry placement as well as
+continuous replacement and bounded reclamation. Each iteration loads a seeded
+0–8 NOBITS allocator spacers, then instantiates the carrier with a seeded
+0–4096-byte NOP prefix in 16-byte increments. The instantiator correctly updates
+ELF section metadata, symbols, and supported relocations without an in-guest
+compiler. Spacers drain after convergence and on failure paths. A logged
+`/dev/urandom` seed permits deterministic replay, not a secrecy claim.
 
-This scheduler revision was merged in
+Only the current generation and its trapped immediate predecessor remain
+resident in steady state (with a third transient while loading); older probes
+retire after convergence and asynchronous release before carrier removal.
+Function-body instructions are unchanged. Mid-body offsets have no independent
+randomization guarantee, and the trap applies only to entry calls into that
+retained predecessor. Lifecycle properties from PR #11 are retained as an
+earlier baseline, not mislabeled as proof of whole-kernel randomization.
+Manuscript 2.0 identifies this as the continuous runtime revision rather than
+creating a new Zenodo version.
+
+The preceding continuous-replacement scheduler baseline was merged in
 [PR #15](https://github.com/encrypted-execution/evasive-linux/pull/15) at commit
 `ac3c44ffd02c2445376c057edda06b82f0ff860b`. All four checks in its
 [final PR run](https://github.com/encrypted-execution/evasive-linux/actions/runs/52252596287)
 passed: demo 01, demo 02, demo 03 lifecycle/stress/stale-call/failure controls,
-and static checks. The draft records those actual results; no new archival
-publication is implied.
+and static checks. The subsequent allocator-randomization and ELF-prefix work
+is a later revision, not evidence from that older commit. This draft keeps
+those revision-specific outcomes separate and implies no new archival
+publication.
 
 The source previously added the Discussion paragraph "The same idea at other
 layers", covering the PHP reference implementation, encrypted-linux, and
@@ -115,17 +125,21 @@ either table. They are not current CI truths or outputs of the present
 continuous scheduler.
 
 Exact current behavioral excerpts distinguish an earlier five-placement
-lifecycle baseline from new scheduler runs. The current bounded run has eight
-healthy generations, seven traps, six reclamations, and a two-module resident
-set. Its protected phase counts `1 + 1 + 4 + 64 = 70`, all rejected with
-`hits=70 sequence=70`; the unprotected stale-body phase is 64/64 successful
-with zero hits, and the static-address banner control succeeds. A separate
-unlimited-stream check requires generation 12, retirement through generation
-10, and no self-termination; one local run reached generation 91 with each
-resident-set observation still at two. The paper also identifies real
-pre-commit registration failure, separately injected post-convergence arm
-failure, and demo 01's exact baseline/final equality and completed unload.
-These are behavioral development-run results, not new microbenchmarks.
+lifecycle baseline from this randomized-allocation revision. The bounded trace
+has 40 healthy generations, 39 traps, 38 reclamations, 40 distinct full entry
+addresses, and no period-3 cycle. Entry offsets range from `0x196` to
+`0x10c6`, with 39 distinct values and empirical Shannon entropy 5.272 bits over
+the 40-entry sample; the analysis preserves the template's nonzero alignment
+residue rather than treating absolute offset as a multiple of 16. Its protected
+phase counts `1 + 1 + 4 + 64 = 70`, all rejected with `hits=70 sequence=70`;
+the unprotected stale-body phase is 64/64 successful with zero hits, and the
+static-address banner control succeeds. The separate unlimited-stream check
+requires generation 12, retirement through generation 10, and no
+self-termination, with all later resident observations at two. The paper also
+identifies real pre-commit registration failure, separately injected
+post-convergence arm failure, and demo 01's exact baseline/final equality and
+completed unload. These are behavioral development-run results, not new
+microbenchmarks.
 
 The pinned-source workflow and assertions in `scripts/assert-demo-01.sh` and
 `scripts/assert-demo-03.sh` define independent reproduction. Successful runs

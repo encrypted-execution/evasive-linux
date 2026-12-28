@@ -22,12 +22,44 @@ TRAP_OWNER_NN=""
 ATTACK_NN=""
 PREV=0
 ATTACK_ADDR=0
+ACTIVE_SPACERS=""
+SEED_ARG=""
+SPACER_FAIL_AT=0
 for option in ${BOOTCMD}; do
 	case "${option}" in
 	evasive_cycles=*) MAX_CYCLES=${option#evasive_cycles=} ;;
 	evasive_interval_ms=*) INTERVAL_MS=${option#evasive_interval_ms=} ;;
+	evasive_seed=*) SEED_ARG=${option#evasive_seed=} ;;
+	evasive_spacer_fail_at=*) SPACER_FAIL_AT=${option#evasive_spacer_fail_at=} ;;
 	esac
 done
+case "${SPACER_FAIL_AT}" in
+''|*[!0-9]*) echo "[FAIL] evasive_spacer_fail_at must be in 0..8"; exit 1 ;;
+esac
+if [ "${SPACER_FAIL_AT}" -gt 8 ]; then
+	echo "[FAIL] evasive_spacer_fail_at must be in 0..8"
+	exit 1
+fi
+if [ -n "${SEED_ARG}" ]; then
+	seed_value=${SEED_ARG#0x}
+	case "${SEED_ARG}" in
+	0x????????) ;;
+	*) echo "[FAIL] evasive_seed must have the form 0x followed by eight hex digits"; exit 1 ;;
+	esac
+else
+	seed_value=$(/bin/busybox od -An -N4 -tx4 /dev/urandom 2>/dev/null | /bin/busybox awk '{print $1}')
+fi
+case "${seed_value}" in ''|*[!0-9a-fA-F]*) echo "[FAIL] could not obtain /dev/urandom seed"; exit 1 ;; esac
+RUN_SEED=$((0x${seed_value}))
+if [ "${RUN_SEED}" -eq 0 ]; then
+	# xorshift32 has a fixed point at zero. Substitute a documented fallback
+	# without hiding the logged input seed.
+	SEED_STATE=1831565813
+else
+	SEED_STATE=${RUN_SEED}
+fi
+echo "[ENTROPY] input_seed=0x${seed_value} source=$( [ -n "${SEED_ARG}" ] && echo evasive_seed || echo /dev/urandom )"
+echo "[ENTROPY] reproduce=evasive_seed=0x${seed_value}"
 case "${MAX_CYCLES}" in ''|*[!0-9]*) echo "[FAIL] evasive_cycles must be a nonnegative integer"; exit 1 ;; esac
 case "${INTERVAL_MS}" in ''|*[!0-9]*) echo "[FAIL] evasive_interval_ms must be a nonnegative integer"; exit 1 ;; esac
 if [ "${MAX_CYCLES}" = "1" ]; then
@@ -55,6 +87,14 @@ shutdown_demo()
 	echo b > /proc/sysrq-trigger
 	/bin/busybox poweroff -f
 	exit 0
+}
+
+rng_next()
+{
+	SEED_STATE=$((SEED_STATE ^ ((SEED_STATE << 13) & 4294967295)))
+	SEED_STATE=$((SEED_STATE ^ (SEED_STATE >> 17)))
+	SEED_STATE=$((SEED_STATE ^ ((SEED_STATE << 5) & 4294967295)))
+	SEED_STATE=$((SEED_STATE & 4294967295))
 }
 
 health()
@@ -90,12 +130,22 @@ wait_disabled_gone()
 	name="$1"
 	iteration=0
 	while [ -d "/sys/kernel/livepatch/${name}" ]; do
-		if [ -f "/sys/kernel/livepatch/${name}/transition" ] &&
-		   [ "$(/bin/busybox cat "/sys/kernel/livepatch/${name}/transition")" = "1" ]; then
-			:
-		elif [ "$(/bin/busybox cat "/sys/kernel/livepatch/${name}/enabled" 2>/dev/null)" != "0" ]; then
-			fail "${name} did not enter disabled state"
-			return 1
+		if [ -f "/sys/kernel/livepatch/${name}/transition" ]; then
+			transition=$(/bin/busybox cat "/sys/kernel/livepatch/${name}/transition" 2>/dev/null)
+			if [ "${transition}" = "1" ]; then
+				:
+			else
+				# Disappearance is completion, not instability. Files can
+				# vanish between tests/reads during asynchronous release.
+				enabled=$(/bin/busybox cat "/sys/kernel/livepatch/${name}/enabled" 2>/dev/null || true)
+				case "${enabled}" in
+				""|0) ;;
+				*)
+					fail "${name} did not enter disabled state (enabled=${enabled})"
+					return 1
+					;;
+				esac
+			fi
 		fi
 		iteration=$((iteration + 1))
 		if [ "${iteration}" -gt 1200 ]; then
@@ -132,6 +182,63 @@ unload_replaced_module()
 		return 1
 	fi
 	echo "[RECLAIM] ${unload_name} references-drained attempts=${unload_attempt}"
+	return 0
+}
+
+# Auxiliary spacers never count as livepatch generations. They are torn down
+# as a batch after the new generation converges, with a failure-safe retry for
+# any remaining names so one failure cannot strand the rest of the batch.
+cleanup_spacers()
+{
+	cleanup_rc=0
+	remaining_spacers=""
+	for spacer_name in ${ACTIVE_SPACERS}; do
+		if unload_replaced_module "${spacer_name}"; then
+			/bin/busybox rm -f "/tmp/${spacer_name}.ko"
+		else
+			cleanup_rc=1
+			remaining_spacers="${remaining_spacers} ${spacer_name}"
+		fi
+	done
+	ACTIVE_SPACERS="${remaining_spacers}"
+	if [ "${cleanup_rc}" -ne 0 ] && [ -z "${remaining_spacers}" ]; then
+		fail "spacer cleanup failed without remaining evidence"
+	fi
+	return "${cleanup_rc}"
+}
+
+prepare_spacers()
+{
+	rng_next
+	spacer_count=$((SEED_STATE % 9))
+	if [ "${SPACER_FAIL_AT}" -gt 0 ]; then
+		spacer_count=${SPACER_FAIL_AT}
+	fi
+	spacer_index=1
+	ACTIVE_SPACERS=""
+	echo "[SPACERS] generation=${NEXT_NN} count=${spacer_count}"
+	while [ "${spacer_index}" -le "${spacer_count}" ]; do
+		rng_next
+		padding_bytes=$(((SEED_STATE % 257) * 16))
+		spacer_name=$(/bin/busybox printf 'sp%02d' "${spacer_index}")
+		if ! /bin/instantiate-lp /lib/modules/spacer_template.ko "/tmp/${spacer_name}.ko" "${spacer_name}" --template-name spacer_template --text-pad-bytes "${padding_bytes}"; then
+			fail "instantiate spacer ${spacer_name} padding=${padding_bytes}"
+			return 1
+		fi
+		echo "[SPACERS] ${spacer_name} allocation_pad=${padding_bytes}"
+		if [ "${SPACER_FAIL_AT}" -eq "${spacer_index}" ]; then
+			echo "[SPACER_FAULT] injected load failure at ${spacer_name}"
+			/bin/busybox rm -f "/tmp/${spacer_name}.ko"
+			return 1
+		fi
+		if ! /bin/busybox insmod "/tmp/${spacer_name}.ko"; then
+			fail "load spacer ${spacer_name}"
+			/bin/busybox rm -f "/tmp/${spacer_name}.ko"
+			return 1
+		fi
+		ACTIVE_SPACERS="${ACTIVE_SPACERS} ${spacer_name}"
+		spacer_index=$((spacer_index + 1))
+	done
 	return 0
 }
 
@@ -175,14 +282,23 @@ stream_generations()
 			PARAM_ARG="poison_addr=0x${PREV}"
 		fi
 		echo "[Gen ${nn}] load lp_runtime.ko as lp_${nn}.ko ${PARAM_ARG}"
-		/bin/instantiate-lp /lib/modules/lp_runtime.ko "/tmp/lp_${nn}.ko" "lp_${nn}" || {
-			fail "instantiate runtime carrier for generation ${nn}"
+		prepare_spacers || {
+			cleanup_spacers
 			return 1
 		}
+		rng_next
+		text_pad_bytes=$(((SEED_STATE % 257) * 16))
+		echo "[GEN_PADDING] lp_${nn} text_prefix_bytes=${text_pad_bytes}"
+		if ! /bin/instantiate-lp /lib/modules/lp_runtime.ko "/tmp/lp_${nn}.ko" "lp_${nn}" --text-pad-bytes "${text_pad_bytes}"; then
+			fail "instantiate runtime carrier for generation ${nn}"
+			cleanup_spacers
+			return 1
+		fi
 		# PARAM_ARG is either empty or one trusted poison_addr assignment.
 		# shellcheck disable=SC2086
 		if ! /bin/busybox insmod "/tmp/lp_${nn}.ko" "generation=${NEXT_NN}" ${PARAM_ARG}; then
 			fail "insmod lp_${nn} (${PARAM_ARG:-first-generation})"
+			cleanup_spacers
 			return 1
 		fi
 		ATTACK_NN="${LAST_NN}"
@@ -190,6 +306,10 @@ stream_generations()
 		TRAP_OWNER_NN="${LAST_NN}"
 		GEN_HEALTH=$(health "${LAST_NN}")
 		echo "[Gen ${nn}] health ${GEN_HEALTH}"
+		cleanup_spacers || {
+			fail "post-convergence spacer cleanup failed for lp_${nn}"
+			return 1
+		}
 		case "${GEN_HEALTH}" in
 		*"state=ready"*"transition_complete=1"*"timed_out=0"*"optimized=0"*) ;;
 		*)
@@ -272,6 +392,40 @@ stream_generations()
 	echo "[SCHEDULER] bounded observation complete through ${LAST_NN}; resident set returns to two after each transient load"
 	return 0
 }
+
+# If preparation or any later stage fails, drain any surviving spacers.
+trap cleanup_spacers EXIT
+
+# Dedicated spacer preparation failure: at least one real spacer is loaded,
+# a later loader is deliberately interrupted, and the complete batch must drain.
+case " ${BOOTCMD} " in
+*" evasive_spacer_fail_at=2 "*)
+	echo "[SPACER_FAULT] exercising preparation cleanup after one loaded spacer"
+	if prepare_spacers; then
+		fail "spacer failure injection returned success"
+	fi
+	cleanup_spacers || fail "spacer fault cleanup failed"
+	if [ -d /sys/module/sp01 ] || [ -d /sys/module/sp02 ]; then
+		fail "a spacer survived its batch failure"
+	else
+		echo "[SPACER_FAULT] both generation-independent spacer identities absent"
+	fi
+	if [ -f /tmp/sp01.ko ] || [ -f /tmp/sp02.ko ]; then
+		fail "a spacer carrier file survived its batch failure"
+	else
+		echo "[SPACER_FAULT] spacer carrier files removed"
+	fi
+	if [ -n "${ACTIVE_SPACERS}" ]; then
+		fail "spacer tracking retains stale names: ${ACTIVE_SPACERS}"
+	fi
+	if [ "${FAILURES}" -eq 0 ]; then
+		echo "[SPACER_FAULT] injected batch cleanup and no-leak control: PASS"
+	else
+		echo "[SPACER_FAULT] injected batch cleanup and no-leak control: FAIL (${FAILURES})"
+	fi
+	shutdown_demo
+	;;
+esac
 
 # Actual register- and arm-failure injections are a separate executable boot.
 # Invalid poison_addr exercises register_kprobe itself, not a log-only mock.

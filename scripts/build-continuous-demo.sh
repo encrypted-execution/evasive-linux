@@ -68,7 +68,7 @@ test -s /work/build/linux_banner.static
 echo "=== Build reusable runtime livepatch and test modules ==="
 cd /work/livepatches
 make -C /opt/linux M=/work/livepatches modules 2>&1 | tail -15
-MODULES=(lp_runtime.ko attacker.ko layout_attacker.ko)
+MODULES=(lp_runtime.ko spacer_template.ko attacker.ko layout_attacker.ko)
 ls -la "${MODULES[@]}"
 cp "${MODULES[@]}" /work/build/
 make -C /opt/linux M=/work/livepatches clean >/dev/null 2>&1 || true
@@ -91,7 +91,7 @@ rm -rf "${ROOT}"
 mkdir -p "${ROOT}"/{bin,sbin,etc,proc,sys,dev,tmp,root,lib/modules}
 cp /work/build/busybox "${ROOT}/bin/busybox"
 for a in ash sh ls cat mount echo poweroff init insmod rmmod ln dmesg \
-         grep awk head tail printf cut sort sed sleep usleep taskset touch rm; do
+         grep awk head tail printf cut sort sed sleep usleep taskset touch rm od; do
     ln -sf busybox "${ROOT}/bin/${a}"
 done
 cp "${MODULES[@]/#//work/build/}" "${ROOT}/lib/modules/"

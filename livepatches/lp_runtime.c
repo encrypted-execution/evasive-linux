@@ -305,6 +305,9 @@ static int __init lp_runtime_init(void)
 
 	pr_info("evasive-linux lp_%02u: new_func at %px\n",
 		generation, evasive_lp_runtime_cmdline_show);
+	pr_info("evasive-linux lp_%02u: entry_offset=0x%lx\n", generation,
+		(unsigned long)evasive_lp_runtime_cmdline_show -
+		(unsigned long)THIS_MODULE->mem[MOD_TEXT].base);
 
 	if (poison_addr) {
 		evasive_trap_kp.addr = (kprobe_opcode_t *)poison_addr;

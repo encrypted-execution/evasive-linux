@@ -31,10 +31,13 @@
 
 \title{Live-Patching as Moving-Target Defense:\\
 Continuous In-Kernel Code Re-Randomization\\
-with Post-Supersession Honey-Trap Tripwires}
+with Post-Supersession Honey-Trap Tripwires\\[0.35em]
+{\large Manuscript Version 2.0}}
 
 \author[1]{Archishmat Gore}
-\affil[1]{Encrypted Execution \quad \texttt{me@archisgore.com}}
+\affil[1]{Independent Researcher \quad
+\href{https://orcid.org/0009-0002-4098-4377}{ORCID: 0009-0002-4098-4377}
+\quad \texttt{me@archisgore.com}}
 
 \date{December 2026}
 
@@ -52,30 +55,40 @@ tripwire: within this construction's entry-call threat model, a transfer to
 that stale address is illegitimate and can be refused before the stale body
 runs.
 
-The open-source \emph{evasive-linux} prototype now includes a userspace
-scheduler that continuously instantiates a reusable livepatch carrier. An
-ELF instantiator changes only the compiled module identity, and
-\texttt{generation=N} supplies visible generation markers. Each successor
-prevalidates an initially disabled predecessor-entry kprobe before committing
-its patch, waits for the upstream post-patch convergence callback with a
-bounded timeout, and only then arms the trap. Older probes retire after
-convergence and their carriers unload, leaving only the current generation
-and its trapped predecessor resident between cycles (with a third transient
-while loading). The default has no generation cap;
-bounded CI runs also support explicit teardown. These are ordinary module
-allocator placements, not fresh PRNG-seeded instruction layouts.
+The open-source \emph{evasive-linux} prototype now continuously randomizes
+replacement \emph{entry placement} through two mechanisms: a userspace schedule
+loads a random 0--8 NOBITS allocator spacers, then a checked ELF instantiator
+inserts a 0--4096-byte NOP prefix before the replacement's text section, in
+16-byte steps. The instantiator updates section headers, symbols, and supported
+relocations, preserving full randstruct without an in-guest compiler. A logged
+\texttt{/dev/urandom} seed makes the choices reproducible through
+\texttt{evasive\_seed}. Each successor prevalidates an initially disabled
+predecessor-entry kprobe before committing its patch, waits for upstream
+post-patch convergence with a bounded timeout, and only then arms it. Spacers
+are drained on both converged and failing paths. Older probes retire after
+convergence, then asynchronous replaced-module release completes before their
+carriers unload. The steady state leaves current and immediate predecessor
+resident (with a third transient while loading); the default has no generation
+cap, while bounded runs support teardown.
+
+This is not a fresh PRNG-generated instruction layout. Padding preserves the
+existing alignment residue and body bytes. Mid-body gadgets receive no
+independent offset-randomization guarantee, and the trap still covers only the
+immediate predecessor's entry call.
 
 The unoptimized pre-handler returns \texttt{-EACCES} to a stale caller
 without executing the superseded body. Atomic hit accounting and a bounded
 raw-caller ring provide deferred read-only status; the probe path does not
 print or symbolize synchronously. Four CPU-affined legitimate readers operate
-across transitions without rejection. In a bounded local run, eight healthy
-generations produced seven traps and six reclamations, and four stale-call
-phases blocked all $1+1+4+64=70$ calls and recorded 70 hits. The unprotected
-64-call phase instead executed the stale body 64 times and read the static
-banner successfully. A default unbounded run remained active beyond generation
-12 with exactly two loaded generation modules. A separate registration-failure
-control leaves the predecessor untouched.
+across transitions without rejection. In a bounded local run, forty healthy
+generations produced 39 traps and 38 reclamations, and four stale-call phases
+blocked all $1+1+4+64=70$ calls and recorded 70 hits. All 40 entry addresses
+were distinct with no period-3 cycle; entry offsets ranged from \texttt{0x196}
+to \texttt{0x10c6} with empirical Shannon entropy 5.272 bits over that sample.
+The unprotected 64-call phase instead executed the stale body 64 times and read
+the static banner successfully. A run using the default no-cap scheduler also
+remained active beyond generation 12 with two resident generation modules.
+A separate registration-failure control leaves the predecessor untouched.
 
 We position this behavioral demonstration as a research baseline, not as a
 production defense. Mid-body gadgets are outside the entry-only trap's scope,
@@ -154,8 +167,10 @@ provides a real distinct compiled module identity; no in-guest compiler or
 private livepatch-core modification is used. The default schedule has no
 generation cap, while bounded runs prove teardown. Only the current and
 its immediate trapped predecessor stay resident between cycles; a third is
-transient during loading, and older addresses may be reused.
-Placements are allocator outcomes, not fresh per-cycle PRNG output.
+transient during loading, and older addresses may be reused. Reproducible
+spacer perturbation changes allocator placement, while relocation-checked NOP
+prefixes move function entry position within each carrier. These do not provide
+instruction-byte permutation or independent mid-body gadget randomization.
 \item \textbf{A lifecycle-aware blocking honey-trap.} Each new generation
 registers the previous generation's entry probe initially disabled before
 calling \texttt{klp\_enable\_patch()}, waits for actual upstream
@@ -192,8 +207,9 @@ across rerandomizations, and the information leak posed by
 sibling project that applies the Encrypted Execution
 thesis~\cite{encrypted_execution} at build time: encrypted-linux
 diversifies the ABI in space (one dialect per build), while evasive-linux
-implements scheduled replacement and bounded reclamation over time. Entropy
-policy beyond allocator placement and broader function coverage remain open.
+implements scheduled entry-placement perturbation and bounded reclamation
+over time. Instruction-body entropy, independent mid-body randomization, and
+broader function coverage remain open.
 
 \section{Background: Linux Livepatch in Detail}
 \label{sec:background}
@@ -338,9 +354,12 @@ module allocator. With \texttt{CONFIG\_RANDOMIZE\_MEMORY=y} the module
 region's base is randomized at boot. The current and immediate predecessor
 must have distinct addresses while both are live; no global uniqueness
 guarantee is made after reclamation. The default scheduler has no generation
-cap, but its resident-set bound is two. Placements are allocator outcomes,
-not samples from a placement PRNG or a fresh instruction permutation. We
-examine these distinctions empirically in \S\ref{sec:eval}.
+cap, but its resident-set bound is two after each reclamation batch.
+Nonetheless, a logged seed chooses randomized NOBITS spacer batches and
+relocation-checked NOP prefixes. Entry addresses vary through both paths;
+function-body instructions are not regenerated and gadget offsets inside a
+stale body are not independently scrambled. We examine these distinctions
+empirically in \S\ref{sec:eval}.
 
 \subsection{Honey-Trap on the Superseded Function}
 
@@ -412,8 +431,8 @@ unregistration restores the probe site during the owning module's exit.
 
 The probe at $f_i$ is owned by $P_{i+1}$, not $P_i$. While $P_{i+1}$ is the
 current generation it stays resident alongside $P_i$; loading $P_{i+2}$ first
-retires the older probe on $P_{i-1}$, then waits for asynchronous
-replaced-module release to finish before unloading and deleting $P_{i-1}$.
+retires $P_{i+1}$'s older probe on $P_i$, then waits for asynchronous
+replaced-module release to finish before unloading and deleting $P_i$.
 The final predecessor trap remains explicit evidence for the attacker test.
 Final teardown retires it before disabling the current livepatch, waits for
 upstream transition/free completion, and unloads the remaining two modules;
@@ -457,10 +476,12 @@ module build, reusable carrier and checked ELF instantiator, scheduled init
 script with bounded retirement, bounded attacker, positive/negative assertions,
 static lifecycle/instantiator tests, and artifact/provenance tooling. Earlier
 lifecycle evidence is distinguished from the new scheduler results rather
-than being relabeled as continuous operation. This scheduler revision merged
-as implementation PR \#15 at commit
-\texttt{\seqsplit{ac3c44ffd02c2445376c057edda06b82f0ff860b}}, with all four
-final PR checks passing~\cite{evasive_linux_continuous}.
+than being relabeled as continuous operation. The preceding scheduler
+baseline merged as implementation PR \#15 at commit
+\texttt{\seqsplit{ac3c44ffd02c2445376c057edda06b82f0ff860b}}
+\cite{evasive_linux_continuous}. The allocator-randomization and ELF-prefix
+work presented subsequently in this manuscript is a later revision; that older
+commit is not cited as its source or evidence.
 
 \subsection{Kernel Build}
 
@@ -548,22 +569,32 @@ static int __init lp_runtime_init(void) {
 }
 \end{lstlisting}
 
-The build orchestrator
-(\texttt{scripts/build-continuous-demo.sh}) invokes
-\texttt{make -C /opt/linux M=\$PWD modules} once, producing
-\texttt{lp\_runtime.ko}, the attacker modules, and the statically linked
-\texttt{instantiate-lp} helper. During each scheduled generation,
-\texttt{instantiate-lp} finds exactly one \texttt{lp\_runtime}
-identity string in the \path{.gnu.linkonce.this_module} ELF section and
-replaces it with the padded new module name. Requiring an exact match avoids
-assuming a layout for \texttt{struct module}, which is itself randomized under
-full randstruct. Every other byte of the carrier is preserved. The helper is
-included in the initramfs and in the artifact hash records.
+The build produces one \texttt{lp\_runtime.ko}, a target-free spacer carrier,
+the attacker modules, and a statically linked \texttt{instantiate-lp} helper.
+For each generation, the helper finds exactly one \texttt{lp\_runtime}
+identity string in the \path{.gnu.linkonce.this_module} ELF section without
+assuming a layout for \texttt{struct module}, whose fields are randomized under
+full randstruct. It also inserts NOP bytes at the executable section's start,
+then updates section headers, symbol values, section-relative locations, and
+supported x86-64 relocations. Its correction distinguishes absolute targets
+from PC-relative sources, which can move by different amounts. Output symbols,
+prefix/body bytes, and relocation checks are verified before an atomic rename;
+malformed or unsupported inputs are rejected without partial artifacts.
+
+The scheduler optionally selects a different known template for dummy spacers.
+Spacers require exactly one NOBITS \path{.evasive_spacer} section and change
+only that section's extent and identity, rather than inserting text. NOP pad and
+NOBITS extent come from a logged-seed xorshift32 schedule over 257 choices,
+0--4096 bytes in 16-byte increments, while spacer counts span 0--8. The helper,
+trace analysis, and statistics are retained as runtime evidence.
 
 \subsection{Demo Init Script and Attacker}
 
-The initramfs \texttt{/init} starts four workers pinned to four vCPUs, then
-loads each newly instantiated \texttt{lp\_NN.ko} in sequence. Every
+The initramfs \texttt{/init} starts four workers pinned to four vCPUs. Before
+each replacement it loads 0--8 randomized NOBITS spacers, and it unloads and
+deletes them after convergence. Failed preparation or load attempts drain the
+active batch both on the immediate error path and through the exit fallback.
+It then loads each newly instantiated \texttt{lp\_NN.ko} in sequence. Every
 successor receives its predecessor's replacement address as
 \texttt{poison\_addr}; after every load, converged, ready, unoptimized health
 is required before continuing. The workers repeatedly read
@@ -579,7 +610,9 @@ also retires its predecessor's older probe and unloads that older target after
 convergence. An in-guest resident-set assertion requires exactly two loaded
 generation modules. A separate unlimited-stream assertion requires generation
 12, observed retirement through generation 10, and no self-termination before
-the externally imposed timeout.
+the externally imposed timeout. An independent 40-generation trace requires
+all entry addresses to differ and no period-3 pattern, then reports min/max
+entry offset, distinct values, and Shannon entropy alongside the run seed.
 
 Next, \texttt{attacker.ko} invokes the current trapped predecessor rather
 than an arbitrarily reclaimed older address: generation 07 in the bounded run.
@@ -666,35 +699,37 @@ boot/assert command.
 
 \subsection{Continuous Scheduling and Bounded Reclamation}
 
-A bounded protected run instantiated eight healthy generations. Their
-addresses alternated as memory was recycled, but every adjacent live pair
-differed. After lp\_08, only lp\_08 and its trapped predecessor lp\_07
-remained loaded; the first six generations had been reclaimed:
+A bounded protected run instantiated forty healthy generations, each with a
+reproducible spacer batch and an independently seeded NOP prefix. The helper
+then computed the entry position relative to the module's executable text base.
+The analysis inspected \emph{all} forty full entry addresses, not only adjacent
+ones: all forty differed, and no address repeated three generations apart.
+After lp\_40, only lp\_40 and trapped lp\_39 remained loaded. The earlier 38
+carriers were reclaimed, and every spacer batch was drained:
 
 \begin{lstlisting}
-lp_01: new_func at ffffffffc0028176
-lp_02: new_func at ffffffffc0030176
-lp_03: new_func at ffffffffc003b176
-lp_04: new_func at ffffffffc0028176
-lp_05: new_func at ffffffffc0030176
-lp_06: new_func at ffffffffc003b176
-lp_07: new_func at ffffffffc0028176
-lp_08: new_func at ffffffffc0030176
-[RETIRE] lp_06 unloaded after lp_08 convergence
-[RESIDENT] live_generation_modules=2 current=lp_08 trapped_predecessor=lp_07
-[STRESS] multi-vCPU legitimate in-transition calls: OK calls=1233 transition_observations=462 rejected=0
+[ENTROPY] input_seed=0x165b090f source=/dev/urandom
+[GEN_PADDING] lp_40 text_prefix_bytes=992
+lp_40: new_func at ffffffffc0252556
+lp_40: entry_offset=0x556
+[RETIRE] lp_38 unloaded after lp_40 convergence
+[RESIDENT] live_generation_modules=2 current=lp_40 trapped_predecessor=lp_39
+[STRESS] multi-vCPU legitimate in-transition calls: OK calls=16747 transition_observations=6320 rejected=0
+
+[OFFSET_STATS] generations=40 min_entry_offset=0x196 max_entry_offset=0x10c6
+               distinct_offset_values=39 shannon_entropy_bits=5.271928094887363
+               distinct_entry_addresses=40 period_3_cycle=absent
 \end{lstlisting}
 
-Generations 02--08 armed their predecessor probes and six distinct
-retirement operations completed for lp\_01 through lp\_06. Every health read
-reported \texttt{state=ready}, \texttt{transition\_complete=1},
-\texttt{timed\_out=0}, and \texttt{optimized=0}. The four CPU-affined readers
-made 1233 valid calls in this run, including 462 transition observations;
-those totals are behavioral evidence for this run, not expected constants or a
-performance result. Reuse of lp\_01's address by lp\_04 and lp\_07 is
-intentional evidence that reclamation does not imply global address uniqueness.
-Only the current and trapped immediate predecessor are covered by that
-invariant.
+All generation health reports were ready, converged, and unoptimized. The
+entry-offset alignment residue remained six modulo 16, rather than being
+incorrectly rounded to zero. The offset sample ranged from \texttt{0x196} to
+\texttt{0x10c6}, with 39 distinct values and empirical Shannon entropy of
+5.272 bits over those 40 samples. These statistics describe the recorded seed
+and run, not hardcoded future values or a timing benchmark. The 16,747 valid
+legitimate reads included 6,320 observations during livepatch transitions and
+zero rejections. Final teardown disabled the livepatch and unloaded current and
+predecessor without leaks.
 
 \subsection{Default Unlimited Stream}
 
@@ -743,7 +778,7 @@ The four protected workload summaries and final read-only status were:
 [ATTACKER_TEST] phase=immediate-unload calls=1 rejected=1 succeeded=0 other=0 done=1 hits_before=1 hits_after=2 hit_delta=1
 [ATTACKER_TEST] phase=delayed-unload calls=4 rejected=4 succeeded=0 other=0 done=1 hits_before=2 hits_after=6 hit_delta=4
 [ATTACKER_TEST] phase=repeated calls=64 rejected=64 succeeded=0 other=0 done=1 hits_before=6 hits_after=70 hit_delta=64
-[TRAP_STATUS] name=lp_08 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=70 unexpected_post_hits=0 sequence=70 caller=0xffffffffc023c0ce cpu=0
+[TRAP_STATUS] name=lp_40 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=70 unexpected_post_hits=0 sequence=70 caller=0xffffffffc025a0ce cpu=3
 \end{lstlisting}
 
 Exactly $1+1+4+64=70$ calls returned \texttt{-EACCES}; no protected phase
@@ -762,7 +797,7 @@ negative-control falsification. In particular:
 \begin{lstlisting}
 [ATTACKER_TEST] phase=repeated calls=64 rejected=0 succeeded=64 other=0 done=1 hits_before=0 hits_after=0 hit_delta=0
 [TRAP_STATUS] name=lp_08 state=ready transition_complete=1 timed_out=0 registered=0 armed=0 optimized=0 error=0 hits=0 unexpected_post_hits=0 sequence=0 caller=0x0000000000000000 cpu=0
-layout-attacker: read at ffffffff8163e4e0 OK: 'Linux version 6.6.30 (root@d246'
+layout-attacker: read at ffffffff8163e4e0 OK: 'Linux version 6.6.30 (root@62cd'
 [NEGATIVE] stale-pointer injection: SUCCEEDED (stale code ran)
 [NEGATIVE] hardcoded-layout read: SUCCEEDED (kernel at published address)
 \end{lstlisting}
@@ -837,8 +872,9 @@ different kernel bases across boots.
 
 This boot-time randomization is distinct from scheduled module placement.
 The scheduler does not multiply entropy claims or implement a fresh
-per-generation PRNG layout. Adjacent loaded generations occupy distinct
-addresses, old addresses can be reclaimed, and the boot base can change
+per-generation PRNG permutation of function-body instructions. It does
+reproducibly generate spacer extents and NOP-prefix sizes. Adjacent loaded
+generations occupy distinct addresses, old addresses can be reclaimed, and the boot base can change
 between runs; none of those facts is treated as an instruction-permutation
 result.
 

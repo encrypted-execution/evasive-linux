@@ -15,6 +15,9 @@ if ! docker image inspect "${KBUILD_IMAGE}" >/dev/null 2>&1 || \
 fi
 
 mkdir -p build
+# Re-derive this demo's static banner from its current System.map. A retained
+# address from demo 03 is not valid for this different configuration.
+rm -f build/linux_banner.static
 cat > tmp-driver.sh <<'INSIDE'
 #!/bin/bash
 set -euo pipefail

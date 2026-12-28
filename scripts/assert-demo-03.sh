@@ -5,6 +5,16 @@ set -euo pipefail
 MODE="${1:?mode: success|negative|control|fault}"
 LOG="${2:?log file}"
 FAILS=0
+GENERATIONS="${3:-8}"
+case "${GENERATIONS}" in
+    ''|*[!0-9]*) echo "generation count must be a positive integer" >&2; exit 2 ;;
+esac
+if [ "${GENERATIONS}" -lt 2 ]; then
+    echo "generation count must be at least 2" >&2
+    exit 2
+fi
+LAST_GEN=$(printf '%02d' "${GENERATIONS}")
+PREV_GEN=$(printf '%02d' "$((GENERATIONS - 1))")
 
 need()
 {
@@ -31,31 +41,31 @@ success)
     echo "SUCCESS test (protected system works): ${LOG}"
     need "protected boot" "\[MODE\] protected"
     need "all four vCPUs online" "\[ENV\] online CPUs: 0-3"
-    for nn in 01 02 03 04 05 06 07 08; do
+    for nn in $(seq -f '%02g' 1 "${GENERATIONS}"); do
         need "lp_${nn} announces its placement" "evasive-linux lp_${nn}: new_func at"
         need "lp_${nn} converged and healthy" "\[Gen ${nn}\] health .*state=ready.*transition_complete=1.*timed_out=0.*optimized=0"
     done
-    for nn in 02 03 04 05 06 07 08; do
+    for nn in $(seq -f '%02g' 2 "${GENERATIONS}"); do
         need "lp_${nn} trap armed" "evasive-linux lp_${nn}: HONEY-TRAP armed at"
     done
-    for nn in 01 02 03 04 05 06; do
+    for nn in $(seq -f '%02g' 1 "$((GENERATIONS - 2))"); do
         need "lp_${nn} reclaimed after later convergence" "\[RETIRE\] lp_${nn} unloaded after lp_"
     done
-    LP07=$(grep "evasive-linux lp_07: new_func at" "${LOG}" | awk '{print $NF}' | tail -1)
-    LP08=$(grep "evasive-linux lp_08: new_func at" "${LOG}" | awk '{print $NF}' | tail -1)
-    if [ -n "${LP07}" ] && [ -n "${LP08}" ] && [ "${LP07}" != "${LP08}" ]; then
-        echo "  ok    lp_07 and lp_08 have distinct adjacent placements"
+    LP_PREV=$(grep "evasive-linux lp_${PREV_GEN}: new_func at" "${LOG}" | awk '{print $NF}' | tail -1)
+    LP_LAST=$(grep "evasive-linux lp_${LAST_GEN}: new_func at" "${LOG}" | awk '{print $NF}' | tail -1)
+    if [ -n "${LP_PREV}" ] && [ -n "${LP_LAST}" ] && [ "${LP_PREV}" != "${LP_LAST}" ]; then
+        echo "  ok    ${PREV_GEN}/${LAST_GEN} have distinct adjacent placements"
     else
-        echo "  FAIL  adjacent lp_07/lp_08 placements are missing or identical"
+        echo "  FAIL  adjacent ${PREV_GEN}/${LAST_GEN} placements are missing or identical"
         FAILS=$((FAILS + 1))
     fi
     need "unbounded mode is available" "\[SCHEDULER\] evasive_cycles=[0-9]+ interval_ms="
-    need "only current and predecessor remain after reclamation" "\[RESIDENT\] live_generation_modules=2 current=lp_08 trapped_predecessor=lp_07"
+    need "only current and predecessor remain after reclamation" "\[RESIDENT\] live_generation_modules=2 current=lp_${LAST_GEN} trapped_predecessor=lp_${PREV_GEN}"
     need "optimized mock rejected/unoptimized accepted" "probe-health controls optimized=reject unoptimized=accept"
     need "SMP readers spanned live transitions without rejection" "\[STRESS\] multi-vCPU legitimate in-transition calls: OK calls=[1-9][0-9]* transition_observations=[1-9][0-9]* rejected=0"
-    need "legitimate reader reaches lp_08" "\[SUCCESS\] legit caller reaches current generation: OK"
+    need "legitimate reader reaches lp_${LAST_GEN}" "\[SUCCESS\] legit caller reaches current generation: OK"
     need "userland workload correct" "\[SUCCESS\] userland workload: OK"
-    need "unload only after completed disable" "\[CLEANUP\] lp_08 transition=complete"
+    need "unload only after completed disable" "\[CLEANUP\] lp_${LAST_GEN} transition=complete"
     need "all module unloads complete" "\[CLEANUP\] unload=complete"
     need "all in-guest controls passed" "\[DEMO03\] all in-guest assertions: PASS"
     need "demo ran to completion" "Demo complete"
@@ -103,6 +113,16 @@ continuous)
     forbid "stream did not self-terminate" "Demo complete"
     forbid "no scheduler failure" "\[FAIL\]|HEALTH FAILED|state=arm-failed|state=transition-timeout"
     forbid "no kernel fault" "BUG: |Oops:|KASAN:|KCSAN:"
+    ;;
+spacer-fault)
+    echo "SPACER PREPARATION FAILURE (already loaded spacers must drain): ${LOG}"
+    need "one spacer really loaded before injection" "evasive spacer sp01: allocation carrier loaded"
+    need "second spacer load interrupted" "\[SPACER_FAULT\] injected load failure at sp02"
+    need "prior spacer reclaimed" "\[RECLAIM\] sp01 references-drained attempts="
+    need "spacer identities removed" "\[SPACER_FAULT\] both generation-independent spacer identities absent"
+    need "spacer files removed" "\[SPACER_FAULT\] spacer carrier files removed"
+    need "no-leak verdict passes" "\[SPACER_FAULT\] injected batch cleanup and no-leak control: PASS"
+    forbid "no spacer or lifecycle failure" "\[FAIL\]|HEALTH FAILED|Oops:|BUG:"
     ;;
 control)
     echo "CONTROL (unprotected; both injections must succeed): ${LOG}"

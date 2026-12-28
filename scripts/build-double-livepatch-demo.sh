@@ -15,6 +15,8 @@ if ! docker image inspect "${KBUILD_IMAGE}" >/dev/null 2>&1 || \
 fi
 
 mkdir -p build
+# Demo 01 and demo 02 have their own System.map/static-banner evidence.
+rm -f build/linux_banner.static
 cat > tmp-driver-double.sh <<'INSIDE'
 #!/bin/bash
 set -euo pipefail

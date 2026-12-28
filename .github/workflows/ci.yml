@@ -133,6 +133,29 @@ jobs:
         run: bash scripts/assert-demo-03.sh success build/qemu-03.log
       - name: Negative control (stale calls trap and return -EACCES)
         run: bash scripts/assert-demo-03.sh negative build/qemu-03.log
+      - name: Forty-generation address trace, distinctness and offset statistics
+        run: |
+          set -o pipefail
+          TIMEOUT=300 SMP=4 INITRD=build/rootfs-continuous.cpio.gz \
+          APPEND="console=ttyS0 panic=5 loglevel=7 no_hash_pointers evasive_cycles=40 evasive_interval_ms=25" \
+              bash scripts/run-qemu.sh 2>&1 | tee build/qemu-03-offsets.log
+          bash scripts/assert-demo-03.sh success build/qemu-03-offsets.log 40
+          bash scripts/assert-demo-03.sh negative build/qemu-03-offsets.log
+          python3 scripts/analyze-offsets.py build/qemu-03-offsets.log \
+              --generations 40 --json build/offset-stats.json
+      - name: Reproduce all intra-module offsets with the recorded seed
+        run: |
+          TRACE_SEED=$(sed -n 's/.*\[ENTROPY\] input_seed=\(0x[0-9a-f]*\).*/\1/p' \
+              build/qemu-03-offsets.log | head -1)
+          test -n "${TRACE_SEED}"
+          set -o pipefail
+          TIMEOUT=300 SMP=4 INITRD=build/rootfs-continuous.cpio.gz \
+          APPEND="console=ttyS0 panic=5 loglevel=7 no_hash_pointers evasive_cycles=40 evasive_interval_ms=25 evasive_seed=${TRACE_SEED}" \
+              bash scripts/run-qemu.sh 2>&1 | tee build/qemu-03-offsets-replay.log
+          python3 scripts/analyze-offsets.py build/qemu-03-offsets-replay.log \
+              --expect-offsets build/qemu-03-offsets.log \
+              --generations 40 --json build/offset-replay-stats.json
+          bash scripts/hash-offset-evidence.sh
       - name: Default unbounded scheduler continues past generation 12 with bounded residency
         run: |
           set +e  # Capture the expected timeout under GitHub's bash -e shell.
@@ -160,6 +183,13 @@ jobs:
           APPEND="console=ttyS0 panic=5 loglevel=7 no_hash_pointers evasive_fault" \
               bash scripts/run-qemu.sh 2>&1 | tee build/qemu-03-fault.log
           bash scripts/assert-demo-03.sh fault build/qemu-03-fault.log
+      - name: Spacer preparation-failure drains already loaded instances
+        run: |
+          set -o pipefail
+          TIMEOUT=180 SMP=4 INITRD=build/rootfs-continuous.cpio.gz \
+          APPEND="console=ttyS0 panic=5 loglevel=7 no_hash_pointers evasive_spacer_fail_at=2" \
+              bash scripts/run-qemu.sh 2>&1 | tee build/qemu-03-spacer-fault.log
+          bash scripts/assert-demo-03.sh spacer-fault build/qemu-03-spacer-fault.log
       - name: KASLR changes across boots (bounded collision retry)
         run: |
           TIMEOUT=240 SMP=4 INITRD=build/rootfs-continuous.cpio.gz \
@@ -174,6 +204,7 @@ jobs:
           path: |
             build/bzImage
             build/lp_*.ko
+            build/spacer_template.ko
             build/instantiate-lp
             build/attacker.ko
             build/layout_attacker.ko
@@ -185,7 +216,13 @@ jobs:
             build/qemu-03.log
             build/qemu-03-control.log
             build/qemu-03-fault.log
+            build/qemu-03-spacer-fault.log
             build/qemu-03-unbounded.log
+            build/qemu-03-offsets.log
+            build/offset-stats.json
+            build/qemu-03-offsets-replay.log
+            build/offset-replay-stats.json
+            build/offset-evidence.sha256
             build/qemu-03-boot*.log
             build/artifact-manifest.txt
             build/SHA256SUMS
