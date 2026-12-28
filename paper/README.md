@@ -45,6 +45,14 @@ from PR #11 are retained as an earlier baseline, not relabeled as a finished
 scheduler. Current placement remains module-allocation behavior, not a fresh
 PRNG-driven permutation or a claim of whole-kernel coverage.
 
+This scheduler revision was merged in
+[PR #15](https://github.com/encrypted-execution/evasive-linux/pull/15) at commit
+`ac3c44ffd02c2445376c057edda06b82f0ff860b`. All four checks in its
+[final PR run](https://github.com/encrypted-execution/evasive-linux/actions/runs/52252596287)
+passed: demo 01, demo 02, demo 03 lifecycle/stress/stale-call/failure controls,
+and static checks. The draft records those actual results; no new archival
+publication is implied.
+
 The source previously added the Discussion paragraph "The same idea at other
 layers", covering the PHP reference implementation, encrypted-linux, and
 future JavaScript work. **No new Zenodo version, archival DOI, THCon
