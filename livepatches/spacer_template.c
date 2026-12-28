@@ -5,6 +5,8 @@
  * The checked instantiator gives each instance a unique module name and may
  * extend the NOBITS section below in 16-byte steps. It is loaded only to
  * perturb subsequent module allocation, never to provide callable behavior.
+ * Init/exit are intentionally quiet so allocator activity cannot split the
+ * runtime health/status lines used as executable evidence.
  */
 #include <linux/init.h>
 #include <linux/module.h>
@@ -18,15 +20,11 @@ __asm__(".pushsection .evasive_spacer,\"aw\",@nobits\n"
 
 static int __init spacer_template_init(void)
 {
-	pr_info("evasive spacer %s: allocation carrier loaded\n",
-		THIS_MODULE->name);
 	return 0;
 }
 
 static void __exit spacer_template_exit(void)
 {
-	pr_info("evasive spacer %s: allocation carrier unloaded\n",
-		THIS_MODULE->name);
 }
 
 module_init(spacer_template_init);

@@ -401,8 +401,16 @@ trap cleanup_spacers EXIT
 case " ${BOOTCMD} " in
 *" evasive_spacer_fail_at=2 "*)
 	echo "[SPACER_FAULT] exercising preparation cleanup after one loaded spacer"
+	spacer_loaded_before=0
 	if prepare_spacers; then
 		fail "spacer failure injection returned success"
+	fi
+	if [ -d /sys/module/sp01 ]; then
+		spacer_loaded_before=1
+	fi
+	echo "[SPACER_FAULT] sp01 present before injected cleanup=${spacer_loaded_before}"
+	if [ "${spacer_loaded_before}" -ne 1 ]; then
+		fail "spacer failure injection did not first load a real carrier"
 	fi
 	cleanup_spacers || fail "spacer fault cleanup failed"
 	if [ -d /sys/module/sp01 ] || [ -d /sys/module/sp02 ]; then

@@ -116,7 +116,7 @@ continuous)
     ;;
 spacer-fault)
     echo "SPACER PREPARATION FAILURE (already loaded spacers must drain): ${LOG}"
-    need "one spacer really loaded before injection" "evasive spacer sp01: allocation carrier loaded"
+    need "one spacer really loaded before injection" "\[SPACER_FAULT\] sp01 present before injected cleanup=1"
     need "second spacer load interrupted" "\[SPACER_FAULT\] injected load failure at sp02"
     need "prior spacer reclaimed" "\[RECLAIM\] sp01 references-drained attempts="
     need "spacer identities removed" "\[SPACER_FAULT\] both generation-independent spacer identities absent"

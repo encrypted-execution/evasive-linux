@@ -101,7 +101,7 @@ if bash scripts/assert-demo-03.sh continuous "${TEST_TMP}/continuous-bad.log" >/
 fi
 echo "continuous corrupted-health negative control: PASS"
 cat > "${TEST_TMP}/spacer-fault-good.log" <<'EOF'
-evasive spacer sp01: allocation carrier loaded
+[SPACER_FAULT] sp01 present before injected cleanup=1
 [SPACER_FAULT] injected load failure at sp02
 [RECLAIM] sp01 references-drained attempts=1
 [SPACER_FAULT] both generation-independent spacer identities absent
