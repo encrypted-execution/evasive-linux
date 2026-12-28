@@ -31,26 +31,31 @@ success)
     echo "SUCCESS test (protected system works): ${LOG}"
     need "protected boot" "\[MODE\] protected"
     need "all four vCPUs online" "\[ENV\] online CPUs: 0-3"
-    for nn in 01 02 03 04 05; do
+    for nn in 01 02 03 04 05 06 07 08; do
         need "lp_${nn} announces its placement" "evasive-linux lp_${nn}: new_func at"
         need "lp_${nn} converged and healthy" "\[Gen ${nn}\] health .*state=ready.*transition_complete=1.*timed_out=0.*optimized=0"
     done
-    for nn in 02 03 04 05; do
+    for nn in 02 03 04 05 06 07 08; do
         need "lp_${nn} trap armed" "evasive-linux lp_${nn}: HONEY-TRAP armed at"
     done
-    N=$(grep -o "evasive-linux lp_0[1-5]: new_func at [0-9a-f]*" "${LOG}" \
-        | awk '{print $NF}' | sort -u | wc -l | tr -d ' ')
-    if [ "${N}" -eq 5 ]; then
-        echo "  ok    five deterministic, pairwise-distinct placements"
+    for nn in 01 02 03 04 05 06; do
+        need "lp_${nn} reclaimed after later convergence" "\[RETIRE\] lp_${nn} unloaded after lp_"
+    done
+    LP07=$(grep "evasive-linux lp_07: new_func at" "${LOG}" | awk '{print $NF}' | tail -1)
+    LP08=$(grep "evasive-linux lp_08: new_func at" "${LOG}" | awk '{print $NF}' | tail -1)
+    if [ -n "${LP07}" ] && [ -n "${LP08}" ] && [ "${LP07}" != "${LP08}" ]; then
+        echo "  ok    lp_07 and lp_08 have distinct adjacent placements"
     else
-        echo "  FAIL  expected five distinct placements, got ${N}"
+        echo "  FAIL  adjacent lp_07/lp_08 placements are missing or identical"
         FAILS=$((FAILS + 1))
     fi
+    need "unbounded mode is available" "\[SCHEDULER\] evasive_cycles=[0-9]+ interval_ms="
+    need "only current and predecessor remain after reclamation" "\[RESIDENT\] live_generation_modules=2 current=lp_08 trapped_predecessor=lp_07"
     need "optimized mock rejected/unoptimized accepted" "probe-health controls optimized=reject unoptimized=accept"
     need "SMP readers spanned live transitions without rejection" "\[STRESS\] multi-vCPU legitimate in-transition calls: OK calls=[1-9][0-9]* transition_observations=[1-9][0-9]* rejected=0"
-    need "legitimate reader reaches lp_05" "\[SUCCESS\] legit caller reaches current generation: OK"
+    need "legitimate reader reaches lp_08" "\[SUCCESS\] legit caller reaches current generation: OK"
     need "userland workload correct" "\[SUCCESS\] userland workload: OK"
-    need "unload only after completed disable" "\[CLEANUP\] lp_05 transition=complete"
+    need "unload only after completed disable" "\[CLEANUP\] lp_08 transition=complete"
     need "all module unloads complete" "\[CLEANUP\] unload=complete"
     need "all in-guest controls passed" "\[DEMO03\] all in-guest assertions: PASS"
     need "demo ran to completion" "Demo complete"
@@ -75,13 +80,37 @@ negative)
     forbid "no health failure" "HEALTH FAILED|state=arm-failed|state=transition-timeout"
     forbid "no kernel fault" "BUG: |Oops:|KASAN:|KCSAN:"
     ;;
+continuous)
+    echo "CONTINUOUS stream (default unlimited scheduler continues beyond 12): ${LOG}"
+    need "default has no generation limit" "\[SCHEDULER\] evasive_cycles=0 interval_ms=[0-9]+"
+    need "unbounded stream entered" "\[CONTINUOUS\] no generation limit"
+    need "generation 12 is active and healthy" "\[Gen 12\] health .*state=ready.*transition_complete=1.*timed_out=0.*optimized=0"
+    need "generation 11 retired after generation 12 converged" "\[RETIRE\] lp_10 unloaded after lp_12 convergence"
+    need "generation 10 retired after generation 11 converged" "\[RETIRE\] lp_09 unloaded after lp_11 convergence"
+    need "residency measured beyond generation 12" "\[RESIDENT\] live_generation_modules=2 current=lp_1[2-9] trapped_predecessor=lp_[0-9]+"
+    if grep "\[RESIDENT\]" "${LOG}" | grep -Ev "live_generation_modules=(1 current=lp_01|2 current=lp_[0-9]+)" >/dev/null; then
+        echo "  FAIL  a resident-set observation held more than current+predecessor"
+        FAILS=$((FAILS + 1))
+    fi
+    LP11=$(grep "evasive-linux lp_11: new_func at" "${LOG}" | awk '{print $NF}' | tail -1)
+    LP12=$(grep "evasive-linux lp_12: new_func at" "${LOG}" | awk '{print $NF}' | tail -1)
+    if [ -n "${LP11}" ] && [ -n "${LP12}" ] && [ "${LP11}" != "${LP12}" ]; then
+        echo "  ok    unbounded adjacent placements differ"
+    else
+        echo "  FAIL  lp_11/lp_12 placement evidence is missing or repeated"
+        FAILS=$((FAILS + 1))
+    fi
+    forbid "stream did not self-terminate" "Demo complete"
+    forbid "no scheduler failure" "\[FAIL\]|HEALTH FAILED|state=arm-failed|state=transition-timeout"
+    forbid "no kernel fault" "BUG: |Oops:|KASAN:|KCSAN:"
+    ;;
 control)
     echo "CONTROL (unprotected; both injections must succeed): ${LOG}"
     need "unprotected control boot" "\[MODE\] UNPROTECTED"
     need "all four control vCPUs online" "\[ENV\] online CPUs: 0-3"
     need "KASLR off" "KASLR: NOT IN EFFECT"
     need "SMP control readers also succeed" "\[STRESS\].*rejected=0"
-    need "stale body executes in control" "attacker: call to [0-9a-f]+ returned 0, stale code output: 'evasive-linux lp_01"
+    need "stale body executes in control" "attacker: call to [0-9a-f]+ returned 0, stale code output: 'evasive-linux lp_07"
     need "64 repeated stale-body calls succeed" "\[ATTACKER_TEST\] phase=repeated calls=64 rejected=0 succeeded=64 other=0 done=1 .*hit_delta=0"
     need "no trap hits accumulated in control" "\[TRAP_STATUS\].*hits=0.*sequence=0 caller=0x(\(nil\)|0{16})"
     need "hardcoded read sees Linux banner" "layout-attacker: read at .* OK: 'Linux version"

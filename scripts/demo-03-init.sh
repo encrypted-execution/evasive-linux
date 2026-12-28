@@ -1,6 +1,7 @@
 #!/bin/busybox sh
 # shellcheck disable=SC2016 # Single quotes intentionally delimit awk programs.
-# Demo 03 init: finite five-generation demonstration and negative controls.
+# Demo 03 init: continuously instantiated livepatch generations, with
+# bounded-memory retirement and protected/unprotected/failure controls.
 
 /bin/busybox mount -t proc none /proc
 /bin/busybox mount -t sysfs none /sys
@@ -13,7 +14,31 @@ case " ${BOOTCMD} " in
 *) PROTECTED=1 ;;
 esac
 FAILURES=0
-FIRST_ADDR=""
+MAX_CYCLES=0
+INTERVAL_MS=1000
+NEXT_NN=1
+LAST_NN=""
+TRAP_OWNER_NN=""
+ATTACK_NN=""
+PREV=0
+ATTACK_ADDR=0
+for option in ${BOOTCMD}; do
+	case "${option}" in
+	evasive_cycles=*) MAX_CYCLES=${option#evasive_cycles=} ;;
+	evasive_interval_ms=*) INTERVAL_MS=${option#evasive_interval_ms=} ;;
+	esac
+done
+case "${MAX_CYCLES}" in ''|*[!0-9]*) echo "[FAIL] evasive_cycles must be a nonnegative integer"; exit 1 ;; esac
+case "${INTERVAL_MS}" in ''|*[!0-9]*) echo "[FAIL] evasive_interval_ms must be a nonnegative integer"; exit 1 ;; esac
+if [ "${MAX_CYCLES}" = "1" ]; then
+	echo "[FAIL] evasive_cycles=1 leaves no trapped predecessor for stale-call controls; use 0 or at least 2"
+	exit 1
+fi
+if [ "${INTERVAL_MS}" -gt 60000 ]; then
+	echo "[FAIL] evasive_interval_ms must not exceed 60000"
+	exit 1
+fi
+echo "[SCHEDULER] evasive_cycles=${MAX_CYCLES} interval_ms=${INTERVAL_MS} (0 means no generation limit)"
 
 fail()
 {
@@ -39,7 +64,7 @@ health()
 
 hit_count()
 {
-	value=$(/bin/busybox cat /sys/module/lp_02/parameters/hit_count 2>/dev/null)
+	value=$(/bin/busybox cat "/sys/module/${TRAP_OWNER_NN}/parameters/hit_count" 2>/dev/null)
 	echo "${value:-0}"
 }
 
@@ -82,16 +107,53 @@ wait_disabled_gone()
 	echo "[CLEANUP] ${name} transition=complete"
 }
 
+# Atomic replacement drops the replaced patch's module reference from a
+# workqueue, AFTER post_patch convergence. Wait for that release instead of
+# assuming convergence means rmmod must succeed on the first attempt.
+unload_replaced_module()
+{
+	unload_name="$1"
+	unload_attempt=0
+	while [ -d "/sys/module/${unload_name}" ]; do
+		unload_attempt=$((unload_attempt + 1))
+		/bin/busybox rmmod "${unload_name}" 2>/tmp/evasive-unload.err || true
+		if [ ! -d "/sys/module/${unload_name}" ]; then
+			break
+		fi
+		if [ "${unload_attempt}" -ge 1200 ]; then
+			/bin/busybox cat /tmp/evasive-unload.err
+			fail "timeout waiting for ${unload_name} replaced-module release"
+			return 1
+		fi
+		/bin/busybox usleep 50000
+	done
+	if [ -d "/sys/module/${unload_name}" ]; then
+		fail "${unload_name} still exists after rmmod"
+		return 1
+	fi
+	echo "[RECLAIM] ${unload_name} references-drained attempts=${unload_attempt}"
+	return 0
+}
+
 cleanup_generation_modules()
 {
-	if [ -f /sys/kernel/livepatch/lp_05/enabled ]; then
-		echo 0 > /sys/kernel/livepatch/lp_05/enabled
-		wait_disabled_gone lp_05
+	if [ -n "${LAST_NN}" ] && [ -w "/sys/module/${LAST_NN}/parameters/retire" ]; then
+		echo 1 > "/sys/module/${LAST_NN}/parameters/retire" || \
+			fail "retire ${LAST_NN} predecessor trap before cleanup"
 	fi
-	for nn in 05 04 03 02 01; do
+	if [ -n "${LAST_NN}" ] && [ -f "/sys/kernel/livepatch/${LAST_NN}/enabled" ]; then
+		echo 0 > "/sys/kernel/livepatch/${LAST_NN}/enabled"
+		wait_disabled_gone "${LAST_NN}"
+	fi
+	remove_number=$((NEXT_NN - 1))
+	while [ "${remove_number}" -ge 1 ]; do
+		nn=$(/bin/busybox printf '%02d' "${remove_number}")
 		if [ -d "/sys/module/lp_${nn}" ]; then
-			/bin/busybox rmmod "lp_${nn}" || fail "rmmod lp_${nn}"
+			echo "[CLEANUP] retire lp_${nn}"
+			unload_replaced_module "lp_${nn}" || fail "rmmod lp_${nn}"
 		fi
+		/bin/busybox rm -f "/tmp/lp_${nn}.ko"
+		remove_number=$((remove_number - 1))
 	done
 	if [ -d /sys/module/layout_attacker ]; then
 		/bin/busybox rmmod layout_attacker || fail "rmmod layout_attacker"
@@ -99,13 +161,127 @@ cleanup_generation_modules()
 	echo "[CLEANUP] unload=complete"
 }
 
+# Instantiate the same verified carrier under a new filename for every cycle.
+# Only the current generation and its immediate trapped predecessor remain
+# loaded. A retired owner is unloaded only after its successor has converged.
+stream_generations()
+{
+	stream_limit="$1"
+	while [ "${stream_limit}" = "0" ] || [ "${NEXT_NN}" -le "${stream_limit}" ]; do
+		nn=$(/bin/busybox printf '%02d' "${NEXT_NN}")
+		if [ "${PREV}" = "0" ] || [ "${PROTECTED}" = "0" ]; then
+			PARAM_ARG=""
+		else
+			PARAM_ARG="poison_addr=0x${PREV}"
+		fi
+		echo "[Gen ${nn}] load lp_runtime.ko as lp_${nn}.ko ${PARAM_ARG}"
+		/bin/instantiate-lp /lib/modules/lp_runtime.ko "/tmp/lp_${nn}.ko" "lp_${nn}" || {
+			fail "instantiate runtime carrier for generation ${nn}"
+			return 1
+		}
+		# PARAM_ARG is either empty or one trusted poison_addr assignment.
+		# shellcheck disable=SC2086
+		if ! /bin/busybox insmod "/tmp/lp_${nn}.ko" "generation=${NEXT_NN}" ${PARAM_ARG}; then
+			fail "insmod lp_${nn} (${PARAM_ARG:-first-generation})"
+			return 1
+		fi
+		ATTACK_NN="${LAST_NN}"
+		LAST_NN="lp_${nn}"
+		TRAP_OWNER_NN="${LAST_NN}"
+		GEN_HEALTH=$(health "${LAST_NN}")
+		echo "[Gen ${nn}] health ${GEN_HEALTH}"
+		case "${GEN_HEALTH}" in
+		*"state=ready"*"transition_complete=1"*"timed_out=0"*"optimized=0"*) ;;
+		*)
+			fail "lp_${nn} did not reach converged ready health"
+			return 1
+			;;
+		esac
+		if [ "${NEXT_NN}" -gt 1 ] && [ "${PROTECTED}" = "1" ]; then
+			case "${GEN_HEALTH}" in
+			*"registered=1"*"armed=1"*) ;;
+			*)
+				fail "lp_${nn} issued no armed trap"
+				return 1
+				;;
+			esac
+		fi
+		/bin/busybox cat /proc/cmdline
+		CUR=$(/bin/busybox dmesg | /bin/busybox grep "evasive-linux lp_${nn}: new_func" | \
+		      /bin/busybox tail -1 | /bin/busybox awk '{print $NF}')
+		if [ -z "${CUR}" ]; then
+			fail "lp_${nn} placement evidence is missing"
+			return 1
+		fi
+		echo "[Gen ${nn}] placement: ${CUR}"
+		if [ "${PREV}" != "0" ] && [ "${CUR}" = "${PREV}" ]; then
+			fail "lp_${nn} placement repeats its live predecessor"
+			return 1
+		fi
+		if [ "${PROTECTED}" = "1" ] && [ "${NEXT_NN}" -ge 3 ]; then
+			# Owner NN-1 no longer needs its older trap on NN-2. Retiring
+			# that probe leaves NN-1's replacement text in place for the
+			# current NN trap, then permits NN-2 reclamation.
+			retire_owner=$(/bin/busybox printf '%02d' $((NEXT_NN - 1)))
+			retire_target=$(/bin/busybox printf '%02d' $((NEXT_NN - 2)))
+			echo 1 > "/sys/module/lp_${retire_owner}/parameters/retire" || {
+				fail "safely disarm lp_${retire_owner} predecessor trap"
+				return 1
+			}
+			unload_replaced_module "lp_${retire_target}" || {
+				fail "unload reclaimed lp_${retire_target}"
+				return 1
+			}
+			/bin/busybox rm -f "/tmp/lp_${retire_target}.ko"
+			echo "[RETIRE] lp_${retire_target} unloaded after lp_${nn} convergence"
+		elif [ "${PROTECTED}" = "0" ] && [ "${NEXT_NN}" -ge 3 ]; then
+			retire_target=$(/bin/busybox printf '%02d' $((NEXT_NN - 2)))
+			unload_replaced_module "lp_${retire_target}" || {
+				fail "unload unprotected lp_${retire_target}"
+				return 1
+			}
+			/bin/busybox rm -f "/tmp/lp_${retire_target}.ko"
+			echo "[RETIRE] lp_${retire_target} unloaded after lp_${nn} convergence"
+		fi
+		resident_expected=1
+		if [ "${NEXT_NN}" -gt 1 ]; then
+			resident_expected=2
+			if [ ! -d "/sys/module/${ATTACK_NN}" ]; then
+				fail "trapped predecessor ${ATTACK_NN} disappeared before residence check"
+				return 1
+			fi
+		fi
+		resident_count=0
+		for module_dir in /sys/module/lp_[0-9]*; do
+			[ -d "${module_dir}" ] || continue
+			resident_count=$((resident_count + 1))
+		done
+		if [ ! -d "/sys/module/${LAST_NN}" ] || [ "${resident_count}" -ne "${resident_expected}" ]; then
+			fail "resident set ${resident_count} != ${resident_expected} at ${LAST_NN}"
+			return 1
+		fi
+		echo "[RESIDENT] live_generation_modules=${resident_count} current=${LAST_NN} trapped_predecessor=${ATTACK_NN}"
+		ATTACK_ADDR=${PREV}
+		PREV=${CUR}
+		NEXT_NN=$((NEXT_NN + 1))
+		if [ "${INTERVAL_MS}" -gt 0 ] &&
+		   { [ "${stream_limit}" = "0" ] || [ "${NEXT_NN}" -le "${stream_limit}" ]; }; then
+			/bin/busybox usleep "$((INTERVAL_MS * 1000))"
+		fi
+	done
+	echo "[SCHEDULER] bounded observation complete through ${LAST_NN}; resident set returns to two after each transient load"
+	return 0
+}
+
 # Actual register- and arm-failure injections are a separate executable boot.
 # Invalid poison_addr exercises register_kprobe itself, not a log-only mock.
 case " ${BOOTCMD} " in
 *" evasive_fault "*)
 	echo "[FAULT] registration and post-convergence arm failure controls"
-	/bin/busybox insmod /lib/modules/lp_01.ko || fail "lp_01 load in fault boot"
-	if /bin/busybox insmod /lib/modules/lp_02.ko poison_addr=0x1 2>/dev/null; then
+	/bin/instantiate-lp /lib/modules/lp_runtime.ko /tmp/lp_01.ko lp_01
+	/bin/instantiate-lp /lib/modules/lp_runtime.ko /tmp/lp_02.ko lp_02
+	/bin/busybox insmod /tmp/lp_01.ko generation=1 || fail "lp_01 load in fault boot"
+	if /bin/busybox insmod /tmp/lp_02.ko generation=2 poison_addr=0x1 2>/dev/null; then
 		fail "invalid poison_addr unexpectedly loaded lp_02"
 	else
 		echo "[FAULT] invalid registration rejected before livepatch commit"
@@ -123,7 +299,7 @@ case " ${BOOTCMD} " in
 
 	PREV=$(/bin/busybox dmesg | /bin/busybox grep "evasive-linux lp_01: new_func" | \
 	       /bin/busybox tail -1 | /bin/busybox awk '{print $NF}')
-	/bin/busybox insmod /lib/modules/lp_02.ko "poison_addr=0x${PREV}" inject_arm_error=1 || \
+	/bin/busybox insmod /tmp/lp_02.ko generation=2 "poison_addr=0x${PREV}" inject_arm_error=1 || \
 		fail "arm-failure injection could not load test carrier"
 	ARM_HEALTH=$(health lp_02)
 	echo "[FAULT] arm-health ${ARM_HEALTH}"
@@ -145,7 +321,7 @@ case " ${BOOTCMD} " in
 	echo 0 > /sys/kernel/livepatch/lp_02/enabled
 	wait_disabled_gone lp_02
 	for nn in 02 01; do
-		/bin/busybox rmmod "lp_${nn}" || fail "fault cleanup lp_${nn}"
+		unload_replaced_module "lp_${nn}" || fail "fault cleanup lp_${nn}"
 	done
 	if [ "${FAILURES}" -eq 0 ]; then
 		echo "[FAULT] registration-failure and arm-health controls: PASS"
@@ -157,7 +333,7 @@ case " ${BOOTCMD} " in
 esac
 
 echo "==============================================================="
-echo "  evasive-linux demo 03: five deterministic placements + traps"
+echo "  evasive-linux demo 03: continuous livepatch replacement + bounded retirement"
 echo "==============================================================="
 KTEXT=$(/bin/busybox grep " _text$" /proc/kallsyms | /bin/busybox cut -d" " -f1)
 echo "[ENV] kernel _text this boot: ${KTEXT}"
@@ -185,42 +361,8 @@ for worker in 1 2 3 4; do
 	LEGIT_PIDS="${LEGIT_PIDS} $!"
 done
 
-PREV=0
-for nn in 01 02 03 04 05; do
-	if [ "${PREV}" = "0" ] || [ "${PROTECTED}" = "0" ]; then
-		PARAM_ARG=""
-	else
-		PARAM_ARG="poison_addr=0x${PREV}"
-	fi
-	echo "[Gen ${nn}] insmod lp_${nn}.ko ${PARAM_ARG}"
-	# PARAM_ARG is either empty or one trusted poison_addr assignment.
-	# shellcheck disable=SC2086
-	/bin/busybox insmod "/lib/modules/lp_${nn}.ko" ${PARAM_ARG} || fail "insmod lp_${nn}"
-	GEN_HEALTH=$(health "lp_${nn}")
-	echo "[Gen ${nn}] health ${GEN_HEALTH}"
-	case "${GEN_HEALTH}" in
-	*"state=ready"*"transition_complete=1"*"timed_out=0"*"optimized=0"*) ;;
-	*) fail "lp_${nn} did not reach converged ready health" ;;
-	esac
-	if [ "${nn}" != "01" ] && [ "${PROTECTED}" = "1" ]; then
-		case "${GEN_HEALTH}" in
-		*"registered=1"*"armed=1"*) ;;
-		*) fail "lp_${nn} issued no armed trap" ;;
-		esac
-	fi
-	/bin/busybox cat /proc/cmdline
-	CUR=$(/bin/busybox dmesg | /bin/busybox grep "evasive-linux lp_${nn}: new_func" | \
-	      /bin/busybox tail -1 | /bin/busybox awk '{print $NF}')
-	echo "[Gen ${nn}] placement: ${CUR}"
-	if [ -z "${FIRST_ADDR}" ]; then
-		FIRST_ADDR=${CUR}
-	fi
-	if [ "${PREV}" != "0" ] && [ "${CUR}" = "${PREV}" ]; then
-		fail "lp_${nn} placement repeats predecessor"
-	fi
-	PREV=${CUR}
-done
-
+run_checks()
+{
 # Stop and join all four vCPU-affined readers; no fixed workload delay.
 touch /tmp/evasive-legit.stop
 for pid in ${LEGIT_PIDS}; do
@@ -246,7 +388,7 @@ run_attack()
 	wait_for_result="$3"
 	inter_call_delay="$4"
 	before=$(hit_count)
-	/bin/busybox insmod /lib/modules/attacker.ko "addr=0x${FIRST_ADDR}" \
+	/bin/busybox insmod /lib/modules/attacker.ko "addr=0x${ATTACK_ADDR}" \
 		"calls=${call_total}" "wait=${wait_for_result}" "delay_ms=${inter_call_delay}" || \
 		fail "attacker ${phase} insmod"
 
@@ -290,7 +432,7 @@ run_attack single 1 1 0
 run_attack immediate-unload 1 0 0
 run_attack delayed-unload 4 0 5
 run_attack repeated 64 1 0
-echo "[TRAP_STATUS] $(health lp_02) $(/bin/busybox cat /sys/module/lp_02/parameters/last_hit 2>/dev/null)"
+echo "[TRAP_STATUS] $(health "${TRAP_OWNER_NN}") $(/bin/busybox cat "/sys/module/${TRAP_OWNER_NN}/parameters/last_hit" 2>/dev/null)"
 
 LB=$(/bin/busybox cat /etc/linux_banner.static)
 /bin/busybox insmod /lib/modules/layout_attacker.ko "addr=0x${LB}" || fail "layout attacker insmod"
@@ -300,7 +442,7 @@ WORK=$(/bin/busybox printf "3\n1\n2\n" | /bin/busybox sort | /bin/busybox awk '{
 ATT=$(/bin/busybox dmesg | /bin/busybox grep "attacker: call to" | /bin/busybox tail -1)
 case "${ATT}" in
 *"returned -13, stale code output: ''"*) echo "[NEGATIVE] stale-pointer injection: BLOCKED" ;;
-*"returned 0, stale code output: 'evasive-linux lp_01"*) echo "[NEGATIVE] stale-pointer injection: SUCCEEDED (stale code ran)" ;;
+*"returned 0, stale code output: 'evasive-linux ${ATTACK_NN}"*) echo "[NEGATIVE] stale-pointer injection: SUCCEEDED (stale code ran)" ;;
 *) fail "unknown stale-call result ${ATT}" ;;
 esac
 if /bin/busybox dmesg | /bin/busybox grep -q "layout-attacker: read at .* OK: 'Linux version"; then
@@ -310,7 +452,7 @@ elif /bin/busybox dmesg | /bin/busybox grep -q "layout-attacker: read at"; then
 else
 	fail "layout attacker result missing"
 fi
-if [ "${LEGIT}" = "evasive-linux lp_05 — generation 05" ]; then
+if [ "${LEGIT}" = "evasive-linux ${LAST_NN} — generation ${LAST_NN#lp_}" ]; then
 	echo "[SUCCESS] legit caller reaches current generation: OK"
 else
 	fail "legit current-generation caller failed: ${LEGIT}"
@@ -319,6 +461,23 @@ if [ "${WORK}" = "123" ] && [ "$((6 * 7))" = "42" ]; then
 	echo "[SUCCESS] userland workload: OK"
 else
 	fail "userland workload failed"
+fi
+}
+
+# A bounded run proves more than the original five generations and tears down.
+# With the default zero limit, demonstrate the controls after generation five
+# and then keep replacing indefinitely with a two-generation resident set.
+if [ "${MAX_CYCLES}" -gt 0 ]; then
+	stream_generations "${MAX_CYCLES}" || fail "bounded continuous scheduler failed"
+else
+	stream_generations 5 || fail "initial continuous scheduler failed"
+fi
+if [ "${FAILURES}" -eq 0 ]; then
+	run_checks
+fi
+if [ "${MAX_CYCLES}" = "0" ] && [ "${FAILURES}" -eq 0 ]; then
+	echo "[CONTINUOUS] no generation limit; lp_NN instances continue until stopped"
+	stream_generations 0 || fail "continuous scheduler stopped on error"
 fi
 
 cleanup_generation_modules

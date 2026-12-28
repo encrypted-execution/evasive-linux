@@ -77,19 +77,27 @@ The pattern established by demos 01/02/03 is:
 6. Document the demo in `README.md`'s status table, with an
    abbreviated expected-output block.
 
-## Adding a new livepatch generation to demo 03
+## Changing demo 03 generations or reclamation
 
-To experiment with more generations (the current demo loads five),
-edit two places:
+The runtime scheduler creates generations automatically; no per-generation C
+files or Makefile entries are needed. `livepatches/lp_runtime.c` defines the
+generic carrier, and `scripts/demo-03-init.sh` instantiates it under a new
+`lp_NN.ko` filename and matching compiled module identity each cycle.
+`scripts/instantiate-lp.c` may change only `__this_module.name` in the known
+ELF section, never lifecycle logic or replacement instructions.
 
-- `scripts/build-continuous-demo.sh` — template materialization, module
-  list, initramfs copies, and hash records.
-- `scripts/demo-03-init.sh` and `livepatches/Makefile` — generation list,
-  lifecycle/cleanup/load behavior, and module targets.
-- `scripts/assert-demo-03.sh` and the protected/control/fault boots — update
-  executable positive and negative controls together; an unexecuted test
-  placeholder is not acceptable. Do not extend the README's fixed 70-hit or
-  five-placement expectations without changing the actual workload.
+When changing lifecycle or retirement behavior:
+
+- Preserve the convergence boundary before `retire=1` disarms an older probe
+  and `rmmod` reclaims its target. The active generation and its immediate
+  predecessor must remain resident during reclamation.
+- Update `scripts/assert-demo-03.sh` and the protected/control/fault boots
+  together. An unexecuted placeholder or a fixture that cannot fail is not
+  acceptable. Bound local runs with `evasive_cycles=8`; leave the documented
+  default at zero (no generation limit).
+- Keep `scripts/build-continuous-demo.sh`, initramfs copies, and both module
+  hash records consistent. Do not extend hit counts or placement/retirement
+  expectations without running the corresponding actual workload.
 
 ## Adding a new research dossier
 

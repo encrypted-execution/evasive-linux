@@ -33,16 +33,17 @@ Zenodo record. The v1.0 PDF on Zenodo is unchanged.
 
 ### Live draft after archival v1.1 (not a new publication)
 
-The working source now updates the implementation and evaluation to the
-lifecycle-aware five-generation demo: initially-disabled predecessor probe
-prevalidation before patch commit, upstream `post_patch` convergence before
-arming, terminal resident health on post-commit failures, non-optimized
-blocking probes, atomic deferred telemetry, four-vCPU legitimate callers,
-joinable bounded attacker workloads, real registration-failure controls,
-and exact protected/unprotected results from implementation PR #11's local
-QEMU runs. It also distinguishes those finite deterministic placements from
-a continuous PRNG-driven engine and separates current behavioral evidence
-from historical external timing/coverage tables.
+The working source now documents a continuous userspace scheduler and
+bounded reclamation. One generic livepatch carrier is instantiated each
+cycle with a checked ELF module-identity rewrite. Older probes are retired
+after convergence, then a bounded retry waits for asynchronous module release
+before deleting their carriers. This leaves a steady-state two-generation
+resident set (three transiently while loading), with exact expected identities
+checked after every generation. The default has no generation limit; bounded runs use eight
+generations and perform full control/teardown checks. Lifecycle properties
+from PR #11 are retained as an earlier baseline, not relabeled as a finished
+scheduler. Current placement remains module-allocation behavior, not a fresh
+PRNG-driven permutation or a claim of whole-kernel coverage.
 
 The source previously added the Discussion paragraph "The same idea at other
 layers", covering the PHP reference implementation, encrypted-linux, and
@@ -52,10 +53,10 @@ it would require a separate, explicit versioned release under the existing
 concept DOI.
 
 Building note: on recent macOS, TeX Live's universal `biber` can fail
-with "extracting arm64 binary with lipo failed" (Apple's `lipo` no
-longer accepts `-extract_family`). Workaround:
-`lipo -thin arm64 "$(readlink -f "$(which biber)")" -output ./biber-arm64`
-and run `./biber-arm64 main` in place of `biber main`.
+with "extracting arm64 binary with lipo failed". Use the native Homebrew
+package (`brew install biber`) and put `/opt/homebrew/bin` before TeX Live's
+binary directory in `PATH` rather than relying on a temporary extracted
+binary.
 
 ## Files
 
@@ -103,18 +104,20 @@ measurements** from a v1.0-era 30-generation instrumented variant. This
 repository does not contain that variant, its benchmark/coverage scripts, the
 raw 90 cycle samples, or the symbol-count data, and CI does not regenerate
 either table. They are not current CI truths or outputs of the present
-five-generation lifecycle implementation.
+continuous scheduler.
 
-Exact current behavioral excerpts instead come from implementation PR #11's
-local QEMU runs: five distinct deterministic placements; valid four-vCPU
-legitimate traffic with positive in-transition observations; protected phase
-counts `1 + 1 + 4 + 64 = 70` with every call rejected and final
-`hits=70 sequence=70`; a 64/64 successful unprotected stale-body control
-with zero hits; and the corresponding static-address `linux_banner` failure/
-success controls. The paper also identifies the real pre-commit registration
-failure, separately injected post-convergence arm failure, and demo 01's
-exact baseline/final equality and completed unload as such. These are
-behavioral development-run results, not new microbenchmarks.
+Exact current behavioral excerpts distinguish an earlier five-placement
+lifecycle baseline from new scheduler runs. The current bounded run has eight
+healthy generations, seven traps, six reclamations, and a two-module resident
+set. Its protected phase counts `1 + 1 + 4 + 64 = 70`, all rejected with
+`hits=70 sequence=70`; the unprotected stale-body phase is 64/64 successful
+with zero hits, and the static-address banner control succeeds. A separate
+unlimited-stream check requires generation 12, retirement through generation
+10, and no self-termination; one local run reached generation 91 with each
+resident-set observation still at two. The paper also identifies real
+pre-commit registration failure, separately injected post-convergence arm
+failure, and demo 01's exact baseline/final equality and completed unload.
+These are behavioral development-run results, not new microbenchmarks.
 
 The pinned-source workflow and assertions in `scripts/assert-demo-01.sh` and
 `scripts/assert-demo-03.sh` define independent reproduction. Successful runs
@@ -124,8 +127,9 @@ and standalone/initramfs hashes; see
 for source signatures, the base-image digest, action pins, commands, and
 limits. Consult individual run/job results: the existence of the workflow or
 a quoted local result does not imply every CI job at every revision passed.
-Current QEMU evidence does not include KASAN/KCSAN runtime boots, continuous
-operation, mid-body gadget coverage, timing, or function-coverage validation.
+Current QEMU evidence includes a bounded scheduler and an externally timed
+unbounded run, not KASAN/KCSAN boots, an hours-long soak, mid-body gadget
+coverage, timing, or whole-kernel function-coverage validation.
 
 ## Notes for future revisions
 

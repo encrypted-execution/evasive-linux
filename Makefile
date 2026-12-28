@@ -21,7 +21,7 @@ help:
 	@echo "  Build only:"
 	@echo "    make build-01     Build kernel + sample livepatch + initramfs"
 	@echo "    make build-02     Build kernel + lp1/lp2 + initramfs"
-	@echo "    make build-03     Build kernel + lp_01..lp_05 + attacker + initramfs"
+	@echo "    make build-03     Build kernel + lp_runtime + attacker + initramfs"
 	@echo ""
 	@echo "  Boot a previously-built demo:"
 	@echo "    make boot-01      Boot demo 01 in QEMU"
@@ -56,7 +56,9 @@ boot-02:
 	INITRD=build/rootfs-double.cpio.gz bash scripts/run-qemu.sh
 
 boot-03:
-	TIMEOUT=240 SMP=4 INITRD=build/rootfs-continuous.cpio.gz bash scripts/run-qemu.sh
+	# The default interactive run has no generation limit. Stop QEMU with
+	# Ctrl-C, or use evasive_cycles=N in APPEND for bounded observation.
+	TIMEOUT=0 SMP=4 INITRD=build/rootfs-continuous.cpio.gz bash scripts/run-qemu.sh
 
 test:
 	bash scripts/run-static-tests.sh

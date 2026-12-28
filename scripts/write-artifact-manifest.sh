@@ -21,7 +21,7 @@ case "${MODE}" in
     continuous)
         INITRD=build/rootfs-continuous.cpio.gz
         BUILD="bash scripts/build-continuous-demo.sh"
-        BOOT="TIMEOUT=240 INITRD=${INITRD} bash scripts/run-qemu.sh"
+        BOOT="TIMEOUT=240 INITRD=${INITRD} APPEND='console=ttyS0 panic=5 loglevel=7 no_hash_pointers evasive_cycles=8 evasive_interval_ms=25' bash scripts/run-qemu.sh"
         ASSERT="bash scripts/assert-demo-03.sh success build/qemu-03.log && bash scripts/assert-demo-03.sh negative build/qemu-03.log"
         ;;
     *)
@@ -56,6 +56,10 @@ BASE_IMAGE=$(awk '/^FROM /{print $NF}' docker/Dockerfile.kbuild)
     echo "reproduce_build=${BUILD}"
     echo "reproduce_boot=${BOOT}"
     echo "reproduce_assert=${ASSERT}"
+    if [ "${MODE}" = continuous ]; then
+        echo "reproduce_unbounded_boot=TIMEOUT=90 SMP=4 INITRD=${INITRD} APPEND='console=ttyS0 panic=5 loglevel=7 no_hash_pointers evasive_interval_ms=1' bash scripts/run-qemu.sh"
+        echo "reproduce_unbounded_assert=bash scripts/assert-demo-03.sh continuous build/qemu-03-unbounded.log"
+    fi
     echo "runtime_coverage=QEMU x86_64 TCG; logs are runtime evidence; host static tests are not SMP/fault injection proof"
 } > build/artifact-manifest.txt
 cp provenance/upstream-sources.sha256 build/upstream-sources.sha256
@@ -82,6 +86,9 @@ ARTIFACTS=(
     build/*.ko build/*.cpio.gz build/*.config build/*modules.sha256
     build/artifact-manifest.txt build/upstream-sources.sha256
 )
+if [ "${MODE}" = continuous ]; then
+    ARTIFACTS+=(build/instantiate-lp)
+fi
 sha256sum "${ARTIFACTS[@]}" > build/SHA256SUMS
 sha256sum -c build/SHA256SUMS >/dev/null
 if ! diff -u build/standalone-modules.sha256 build/initramfs-modules.sha256; then
