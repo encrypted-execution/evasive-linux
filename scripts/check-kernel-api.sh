@@ -61,7 +61,7 @@ if grep -Fq 'EXPORT_SYMBOL_GPL(wait_for_kprobe_optimizer);' "${API_ROOT}/kernel/
     echo "FAIL: API baseline changed: optimizer wait unexpectedly exported" >&2
     exit 1
 fi
-if grep -Fq 'wait_for_kprobe_optimizer' "${REPO_ROOT}/livepatches/lp_template.c"; then
+if grep -Fq 'wait_for_kprobe_optimizer' "${REPO_ROOT}/livepatches/lp_runtime.c"; then
     echo "FAIL: module references non-exported optimizer wait" >&2
     exit 1
 fi

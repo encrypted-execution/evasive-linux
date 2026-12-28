@@ -127,16 +127,30 @@ jobs:
         run: |
           set -o pipefail
           TIMEOUT=240 SMP=4 INITRD=build/rootfs-continuous.cpio.gz \
+          APPEND="console=ttyS0 panic=5 loglevel=7 no_hash_pointers evasive_cycles=8 evasive_interval_ms=25" \
               bash scripts/run-qemu.sh 2>&1 | tee build/qemu-03.log
       - name: Success control (current generation stays legitimate)
         run: bash scripts/assert-demo-03.sh success build/qemu-03.log
       - name: Negative control (stale calls trap and return -EACCES)
         run: bash scripts/assert-demo-03.sh negative build/qemu-03.log
+      - name: Default unbounded scheduler continues past generation 12 with bounded residency
+        run: |
+          set +e  # Capture the expected timeout under GitHub's bash -e shell.
+          set -o pipefail
+          TIMEOUT=90 SMP=4 INITRD=build/rootfs-continuous.cpio.gz \
+          APPEND="console=ttyS0 panic=5 loglevel=7 no_hash_pointers evasive_interval_ms=1" \
+              bash scripts/run-qemu.sh 2>&1 | tee build/qemu-03-unbounded.log
+          QEMU_RC="${PIPESTATUS[0]}"
+          set -e
+          # The default is intentionally not self-terminating. Reaching the
+          # outer timeout is expected only after the in-guest evidence passes.
+          test "${QEMU_RC}" -eq 124
+          bash scripts/assert-demo-03.sh continuous build/qemu-03-unbounded.log
       - name: Unprotected control (stale body and static-address read execute)
         run: |
           set -o pipefail
           TIMEOUT=240 SMP=4 INITRD=build/rootfs-continuous.cpio.gz \
-          APPEND="console=ttyS0 panic=5 loglevel=7 no_hash_pointers nokaslr evasive_unprotected" \
+          APPEND="console=ttyS0 panic=5 loglevel=7 no_hash_pointers nokaslr evasive_unprotected evasive_cycles=8 evasive_interval_ms=25" \
               bash scripts/run-qemu.sh 2>&1 | tee build/qemu-03-control.log
           bash scripts/assert-demo-03.sh control build/qemu-03-control.log
       - name: Real registration and arm-failure injection controls
@@ -149,6 +163,7 @@ jobs:
       - name: KASLR changes across boots (bounded collision retry)
         run: |
           TIMEOUT=240 SMP=4 INITRD=build/rootfs-continuous.cpio.gz \
+          APPEND="console=ttyS0 panic=5 loglevel=7 no_hash_pointers evasive_cycles=8 evasive_interval_ms=25" \
               bash scripts/check-kaslr-boots.sh build/qemu-03.log 3
       # Official actions/upload-artifact v7 tag, resolved 2026-12-26.
       - name: Upload demo 03 controls and reproduction evidence
@@ -159,6 +174,7 @@ jobs:
           path: |
             build/bzImage
             build/lp_*.ko
+            build/instantiate-lp
             build/attacker.ko
             build/layout_attacker.ko
             build/rootfs-continuous.cpio.gz
@@ -169,6 +185,7 @@ jobs:
             build/qemu-03.log
             build/qemu-03-control.log
             build/qemu-03-fault.log
+            build/qemu-03-unbounded.log
             build/qemu-03-boot*.log
             build/artifact-manifest.txt
             build/SHA256SUMS

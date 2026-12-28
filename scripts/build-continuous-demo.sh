@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Build demo 03: five deterministic livepatch placements plus executable
-# protected, unprotected, and failure-injection controls.
+# Build demo 03: one reusable livepatch carrier, continuously instantiated
+# by the init script, plus protected, unprotected, and failure controls.
 
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -24,6 +24,9 @@ if [ "${NEED_REBUILD}" = "1" ] || \
 fi
 
 mkdir -p build
+# Do not let artifacts from the retired finite prebuilt-demo implementation
+# leak into the current runtime-carrier manifest on repeated local builds.
+rm -f build/lp_01.ko build/lp_02.ko build/lp_03.ko build/lp_04.ko build/lp_05.ko
 cat > tmp-driver-continuous.sh <<'INSIDE'
 #!/bin/bash
 set -euo pipefail
@@ -62,18 +65,16 @@ cp System.map /work/build/System.map
 awk '$3 == "linux_banner" {print $1}' System.map > /work/build/linux_banner.static
 test -s /work/build/linux_banner.static
 
-echo "=== Generate and build five finite-generation modules ==="
+echo "=== Build reusable runtime livepatch and test modules ==="
 cd /work/livepatches
-for nn in 01 02 03 04 05; do
-    sed -e "s/@NN@/${nn}/g" -e "s/@MSG@/generation ${nn}/g" \
-        lp_template.c > "lp_${nn}.c"
-done
 make -C /opt/linux M=/work/livepatches modules 2>&1 | tail -15
-MODULES=(lp_01.ko lp_02.ko lp_03.ko lp_04.ko lp_05.ko attacker.ko layout_attacker.ko)
+MODULES=(lp_runtime.ko attacker.ko layout_attacker.ko)
 ls -la "${MODULES[@]}"
 cp "${MODULES[@]}" /work/build/
 make -C /opt/linux M=/work/livepatches clean >/dev/null 2>&1 || true
 rm -f /work/livepatches/lp_0?.c
+cc -O2 -static -Wall -Wextra -Werror \
+    -o /work/build/instantiate-lp /work/scripts/instantiate-lp.c
 
 echo "=== Build BusyBox and assemble initramfs ==="
 cd /opt/busybox
@@ -95,9 +96,10 @@ for a in ash sh ls cat mount echo poweroff init insmod rmmod ln dmesg \
 done
 cp "${MODULES[@]/#//work/build/}" "${ROOT}/lib/modules/"
 cp /work/build/linux_banner.static "${ROOT}/etc/linux_banner.static"
+cp /work/build/instantiate-lp "${ROOT}/bin/instantiate-lp"
 cp /work/scripts/demo-03-init.sh "${ROOT}/init"
 cp /work/scripts/demo-03-legit-worker.sh "${ROOT}/bin/legit-worker"
-chmod +x "${ROOT}/init" "${ROOT}/bin/legit-worker"
+chmod +x "${ROOT}/init" "${ROOT}/bin/legit-worker" "${ROOT}/bin/instantiate-lp"
 ln -sf /init "${ROOT}/sbin/init"
 
 # Hash/cmp evidence covers the shipped standalone bytes and initramfs bytes.

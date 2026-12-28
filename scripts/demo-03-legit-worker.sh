@@ -12,7 +12,7 @@ while [ ! -f /tmp/evasive-legit.stop ]; do
 	fi
 	if [ "${output}" != "${EVASIVE_BOOTCMD}" ]; then
 		case "${output}" in
-		"evasive-linux lp_0"[1-5]" — generation 0"[1-5]) ;;
+		"evasive-linux lp_"[0-9]*" — generation "[0-9]*) ;;
 		*)
 			echo "worker=${worker} rejected-output=${output}" > "/tmp/evasive-legit.${worker}.failure"
 			exit 1

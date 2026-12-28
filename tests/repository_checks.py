@@ -28,7 +28,7 @@ for action, comment in actions:
 for script in sorted(set(re.findall(r"scripts/[a-z0-9-]+\.sh", workflow))):
     require((ROOT / script).is_file(), f"CI references missing {script}")
 
-source = (ROOT / "livepatches/lp_template.c").read_text()
+source = (ROOT / "livepatches/lp_runtime.c").read_text()
 pre = source.split("static int evasive_trap_pre_handler", 1)[1].split(
     "/*\n * A non-NULL, non-empty post_handler", 1)[0]
 require(not re.search(r"\bpr_(?:warn|info|err|notice|debug)\s*\(", pre),
@@ -52,6 +52,26 @@ require(positions == sorted(positions),
 require(source.index("complete(&evasive_transition_done)") <
         source.index("enable_kprobe(&evasive_trap_kp)"),
         "arming is not gated by post_patch completion")
+for token in ("module_param(generation, uint, 0444)",
+              "evasive_retire_previous_set", "module_param_cb(retire",
+              "unregister_kprobe(&evasive_trap_kp)"):
+    require(token in source, f"continuous generation/retirement control missing: {token}")
+init = (ROOT / "scripts/demo-03-init.sh").read_text()
+for token in ("stream_generations", "evasive_cycles", "evasive_interval_ms",
+              "lp_runtime.ko", "parameters/retire", "retire_target",
+              "unload_replaced_module", "unload_attempt", "resident_expected",
+              'if [ "${MAX_CYCLES}" = "1" ]'):
+    require(token in init, f"continuous scheduler control missing: {token}")
+require(init.index("retire_owner") < init.index("unload_replaced_module \"lp_${retire_target}\""),
+        "old carrier is reclaimed before its trap is retired")
+require(init.index('while [ -d "/sys/module/${unload_name}" ]') <
+        init.index('if [ "${unload_attempt}" -ge 1200 ]'),
+        "replaced-module release has no bounded retry loop")
+require('references-drained attempts=${unload_attempt}' in init,
+        "replaced-module release is not evidenced")
+instantiator = (ROOT / "scripts/instantiate-lp.c").read_text()
+for token in (".gnu.linkonce.this_module", "TEMPLATE_NAME", "matches != 1"):
+    require(token in instantiator, f"scoped instantiator identity not pinned: {token}")
 
 attacker = (ROOT / "livepatches/attacker.c").read_text()
 require("kthread_stop(attacker_task);" in attacker,
@@ -88,8 +108,11 @@ for line in api_hashes:
     _, filename = line.split()
     require(filename in api_check, f"unhashed API input: {filename}")
 
-readme = (ROOT / "README.md").read_text()
-require("five-generation" in readme.lower(), "finite generation scope not documented")
-require("no continuous scheduler" in readme.lower(),
-        "README still implies an unimplemented continuous scheduler")
+readme = re.sub(r"\s+", " ", (ROOT / "README.md").read_text().lower())
+require("two-generation resident set" in readme,
+        "bounded current+predecessor retention is not documented")
+require("no generation limit" in readme,
+        "default continuous mode is not documented")
+require("not fresh prng-driven shuffles" in readme,
+        "allocator placement is still overstated as fresh PRNG shuffling")
 print("workflow/source/supply-chain/reproduction checks: PASS")

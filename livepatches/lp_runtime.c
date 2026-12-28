@@ -1,7 +1,18 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * lp_template.c — finite five-generation livepatch + honey-trap demo.
- * The build materializes lp_01.c ... lp_05.c from @NN@ and @MSG@.
+ * lp_runtime.c — continuously loadable livepatch generation.
+ *
+ * The build emits one lp_runtime.ko. A checked ELF instantiator copies it
+ * under a unique lp_NN.ko filename, changes only __this_module.name in
+ * .gnu.linkonce.this_module, and supplies generation=N on every cycle.
+ * Each loader instance therefore has a distinct module/livepatch identity
+ * and replacement-text allocation.
+ * Only the current replacement and its trapped predecessor stay resident
+ * between cycles (plus a third transiently while loading). Older probes are
+ * retired after convergence, their targets wait for asynchronous release,
+ * and only then are their carriers unloaded.
+ * No in-guest compiler is required, and these are allocator placements
+ * rather than PRNG shuffles.
  *
  * A previous-generation kprobe is registered and DISABLED before the new
  * livepatch is committed. The upstream post_patch callback signals actual
@@ -30,6 +41,11 @@ struct evasive_hit {
 	unsigned long caller;
 	unsigned int cpu;
 };
+
+static unsigned int generation = 1;
+module_param(generation, uint, 0444);
+MODULE_PARM_DESC(generation,
+		 "Monotonic generation number supplied by the continuous scheduler");
 
 static unsigned long poison_addr;
 module_param(poison_addr, ulong, 0444);
@@ -103,18 +119,49 @@ static struct kprobe evasive_trap_kp = {
 	.flags = KPROBE_FLAG_DISABLED,
 };
 
-static int evasive_lp_@NN@_cmdline_show(struct seq_file *m, void *v)
+/*
+ * Retire only the predecessor trap owned by this instance, not its already
+ * committed replacement text. The scheduler calls this after a newer
+ * generation converges, then unloads that older trapped text. Bounded
+ * reclamation never unregisters the current generation's predecessor trap.
+ */
+static bool evasive_retire_previous;
+static int evasive_retire_previous_set(const char *value,
+				       const struct kernel_param *kp)
+{
+	int ret = param_set_bool(value, kp);
+
+	if (ret || !evasive_retire_previous || !evasive_probe_registered)
+		return ret;
+	unregister_kprobe(&evasive_trap_kp);
+	evasive_probe_armed = false;
+	evasive_probe_registered = false;
+	pr_info("evasive-linux lp_%02u: predecessor trap safely retired\n",
+		generation);
+	return 0;
+}
+
+static const struct kernel_param_ops evasive_retire_previous_ops = {
+	.set = evasive_retire_previous_set,
+	.get = param_get_bool,
+};
+module_param_cb(retire, &evasive_retire_previous_ops,
+		 &evasive_retire_previous, 0644);
+MODULE_PARM_DESC(retire, "Disarm this module's old predecessor trap before reclamation");
+
+static int evasive_lp_runtime_cmdline_show(struct seq_file *m, void *v)
 {
 	/* A committed but unhealthy generation must not look operational. */
 	if (unlikely(READ_ONCE(evasive_state) == EVASIVE_ERROR_ARM ||
 		     READ_ONCE(evasive_state) == EVASIVE_ERROR_TRANSITION_TIMEOUT))
 		return -EACCES;
 
-	seq_printf(m, "evasive-linux lp_@NN@ — @MSG@\n");
+	seq_printf(m, "evasive-linux lp_%02u — generation %02u\n",
+		   generation, generation);
 	return 0;
 }
 
-static void evasive_lp_@NN@_post_patch(struct klp_object *obj)
+static void evasive_lp_runtime_post_patch(struct klp_object *obj)
 {
 	WRITE_ONCE(evasive_transition_complete, true);
 	complete(&evasive_transition_done);
@@ -123,7 +170,7 @@ static void evasive_lp_@NN@_post_patch(struct klp_object *obj)
 static struct klp_func funcs[] = {
 	{
 		.old_name = "cmdline_proc_show",
-		.new_func = evasive_lp_@NN@_cmdline_show,
+		.new_func = evasive_lp_runtime_cmdline_show,
 	}, { }
 };
 
@@ -131,7 +178,7 @@ static struct klp_object objs[] = {
 	{
 		.funcs = funcs,
 		.callbacks = {
-			.post_patch = evasive_lp_@NN@_post_patch,
+			.post_patch = evasive_lp_runtime_post_patch,
 		},
 	}, { }
 };
@@ -150,10 +197,10 @@ static bool evasive_probe_optimized(void)
 static int evasive_health_param_get(char *buf, const struct kernel_param *kp)
 {
 	return scnprintf(buf, PAGE_SIZE,
-		"name=lp_@NN@ state=%s transition_complete=%u timed_out=%u "
+		"name=lp_%02u state=%s transition_complete=%u timed_out=%u "
 		"registered=%u armed=%u optimized=%d error=%d hits=%lld "
 		"unexpected_post_hits=%lld\n",
-		evasive_lifecycle_state_name(evasive_state),
+		generation, evasive_lifecycle_state_name(evasive_state),
 		READ_ONCE(evasive_transition_complete),
 		READ_ONCE(evasive_transition_timed_out),
 		evasive_probe_registered, evasive_probe_armed,
@@ -211,7 +258,8 @@ static int evasive_probe_decision_selftest(void)
 	    unoptimized != EVASIVE_STATE_READY)
 		return -EINVAL;
 
-	pr_info("evasive-linux lp_@NN@: probe-health controls optimized=reject unoptimized=accept\n");
+	pr_info("evasive-linux lp_%02u: probe-health controls optimized=reject unoptimized=accept\n",
+		generation);
 	return 0;
 }
 
@@ -219,8 +267,8 @@ static int evasive_set_failed(enum evasive_lifecycle_state state, int error)
 {
 	WRITE_ONCE(evasive_error, error);
 	evasive_state = state;
-	pr_err("evasive-linux lp_@NN@: HEALTH FAILED state=%s error=%d\n",
-	       evasive_lifecycle_state_name(state), error);
+	pr_err("evasive-linux lp_%02u: HEALTH FAILED state=%s error=%d\n",
+	       generation, evasive_lifecycle_state_name(state), error);
 	return error;
 }
 
@@ -244,17 +292,19 @@ static int evasive_validate_armed_probe(void)
 	return 0;
 }
 
-static int __init lp_@NN@_init(void)
+static int __init lp_runtime_init(void)
 {
 	int ret;
 
+	if (!generation)
+		return -EINVAL;
 	evasive_state = EVASIVE_STATE_PREVALIDATING;
 	ret = evasive_probe_decision_selftest();
 	if (ret)
 		return ret;
 
-	pr_info("evasive-linux lp_@NN@: new_func at %px\n",
-		evasive_lp_@NN@_cmdline_show);
+	pr_info("evasive-linux lp_%02u: new_func at %px\n",
+		generation, evasive_lp_runtime_cmdline_show);
 
 	if (poison_addr) {
 		evasive_trap_kp.addr = (kprobe_opcode_t *)poison_addr;
@@ -276,8 +326,8 @@ static int __init lp_@NN@_init(void)
 			ret = -EUCLEAN;
 			goto err_unregister;
 		}
-		pr_info("evasive-linux lp_@NN@: previous-generation probe prevalidated and DISABLED at %px\n",
-			(void *)poison_addr);
+		pr_info("evasive-linux lp_%02u: previous-generation probe prevalidated and DISABLED at %px\n",
+			generation, (void *)poison_addr);
 	}
 
 	reinit_completion(&evasive_transition_done);
@@ -313,7 +363,8 @@ static int __init lp_@NN@_init(void)
 			/* Same terminal-health path as a real enable_kprobe error. */
 			evasive_error = -EIO;
 			evasive_state = EVASIVE_ERROR_ARM;
-			pr_err("evasive-linux lp_@NN@: HEALTH FAILED state=arm-failed error=-5 (injected)\n");
+			pr_err("evasive-linux lp_%02u: HEALTH FAILED state=arm-failed error=-5 (injected)\n",
+			       generation);
 			return 0;
 		}
 		ret = enable_kprobe(&evasive_trap_kp);
@@ -330,14 +381,15 @@ static int __init lp_@NN@_init(void)
 		evasive_probe_armed = true;
 		if (evasive_validate_armed_probe())
 			return 0;
-		pr_info("evasive-linux lp_@NN@: HONEY-TRAP armed at %px; health ready\n",
-			(void *)poison_addr);
+		pr_info("evasive-linux lp_%02u: HONEY-TRAP armed at %px; health ready\n",
+			generation, (void *)poison_addr);
 	} else {
 		evasive_state = EVASIVE_STATE_READY;
 	}
 
 	evasive_state = EVASIVE_STATE_READY;
-	pr_info("evasive-linux lp_@NN@: transition complete; GENERATION_READY\n");
+	pr_info("evasive-linux lp_%02u: transition complete; GENERATION_READY\n",
+		generation);
 	return 0;
 
 err_unregister:
@@ -347,21 +399,21 @@ err_unregister:
 	return ret;
 }
 
-static void __exit lp_@NN@_exit(void)
+static void __exit lp_runtime_exit(void)
 {
 	if (evasive_probe_registered) {
 		unregister_kprobe(&evasive_trap_kp);
 		evasive_probe_armed = false;
 		evasive_probe_registered = false;
-		pr_info("evasive-linux lp_@NN@: HONEY-TRAP at %px disarmed; hits=%lld\n",
-			(void *)poison_addr,
+		pr_info("evasive-linux lp_%02u: HONEY-TRAP at %px disarmed; hits=%lld\n",
+			generation, (void *)poison_addr,
 			(long long)atomic64_read(&evasive_hits));
 	}
 }
 
-module_init(lp_@NN@_init);
-module_exit(lp_@NN@_exit);
+module_init(lp_runtime_init);
+module_exit(lp_runtime_exit);
 
 MODULE_LICENSE("GPL");
 MODULE_INFO(livepatch, "Y");
-MODULE_DESCRIPTION("evasive-linux lp_@NN@ — @MSG@");
+MODULE_DESCRIPTION("evasive-linux reusable continuous livepatch generation");

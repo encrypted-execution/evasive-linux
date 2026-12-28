@@ -12,6 +12,9 @@ CC_BIN="${CC:-cc}"
 "${CC_BIN}" -std=c99 -Wall -Wextra -Werror -Ilivepatches \
     tests/lifecycle_policy_test.c -o "${TEST_TMP}/lifecycle-policy"
 "${TEST_TMP}/lifecycle-policy"
+"${CC_BIN}" -std=c99 -Wall -Wextra -Werror \
+    scripts/instantiate-lp.c -o "${TEST_TMP}/instantiate-lp"
+python3 tests/instantiator_policy_test.py "${TEST_TMP}"
 python3 tests/repository_checks.py "${REPO_ROOT}"
 
 cat > "${TEST_TMP}/demo-01-good.log" <<'EOF'
@@ -47,5 +50,22 @@ if bash scripts/assert-demo-03.sh fault "${TEST_TMP}/fault-bad.log" >/dev/null 2
     exit 1
 fi
 echo "registration/arm corrupted-evidence negative control: PASS"
+cat > "${TEST_TMP}/continuous-good.log" <<'EOF'
+[SCHEDULER] evasive_cycles=0 interval_ms=1 (0 means no generation limit)
+[CONTINUOUS] no generation limit; lp_NN instances continue until stopped
+[RETIRE] lp_09 unloaded after lp_11 convergence
+[RETIRE] lp_10 unloaded after lp_12 convergence
+evasive-linux lp_11: new_func at ffffffffc0028176
+evasive-linux lp_12: new_func at ffffffffc0030176
+[Gen 12] health name=lp_12 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=0 unexpected_post_hits=0
+[RESIDENT] live_generation_modules=2 current=lp_12 trapped_predecessor=lp_11
+EOF
+bash scripts/assert-demo-03.sh continuous "${TEST_TMP}/continuous-good.log"
+sed 's/state=ready/state=failed/' "${TEST_TMP}/continuous-good.log" > "${TEST_TMP}/continuous-bad.log"
+if bash scripts/assert-demo-03.sh continuous "${TEST_TMP}/continuous-bad.log" >/dev/null 2>&1; then
+    echo "FAIL: unbounded assertions accepted an unhealthy generation" >&2
+    exit 1
+fi
+echo "continuous corrupted-health negative control: PASS"
 bash tests/artifact-manifest-policy-test.sh
 echo "Static/unit validation: PASS (no SMP or runtime-fault coverage claimed)"
