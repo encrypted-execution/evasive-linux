@@ -93,8 +93,15 @@ for name in ("reproduce_unbounded_boot", "reproduce_offset_trace_boot",
             f"reproduction boot command does not produce its asserted log: {name}")
 require("0x[0-9a-fA-F]" in manifest,
         "manifest seed extractor does not accept uppercase hexadecimal")
+require(init.count("SEED_STATE % 4097") == 2,
+        "spacer and text prefixes do not use all 4097 slots")
+analysis = (ROOT / "scripts/analyze-offsets.py").read_text()
+for token in ("prefix_min_bytes", "prefix_max_bytes", "duplicate_events",
+              "full_prefix_range", "repeat_allowed"):
+    require(token in analysis, f"missing offset range/duplicate evidence: {token}")
 instantiator = (ROOT / "scripts/instantiate-lp.c").read_text()
-for token in (".gnu.linkonce.this_module", "TEMPLATE_NAME", "matches != 1"):
+for token in ("MAX_TEXT_PAD 65536U", ".gnu.linkonce.this_module",
+              "TEMPLATE_NAME", "matches != 1"):
     require(token in instantiator, f"scoped instantiator identity not pinned: {token}")
 
 attacker = (ROOT / "livepatches/attacker.c").read_text()

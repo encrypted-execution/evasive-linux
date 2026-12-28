@@ -58,7 +58,7 @@ runs.
 The open-source \emph{evasive-linux} prototype now continuously randomizes
 replacement \emph{entry placement} through two mechanisms: a userspace schedule
 loads a random 0--8 NOBITS allocator spacers, then a checked ELF instantiator
-inserts a 0--4096-byte NOP prefix before the replacement's text section, in
+inserts a 0--65536-byte NOP prefix before the replacement's text section, in
 16-byte steps. The instantiator updates section headers, symbols, and supported
 relocations, preserving full randstruct without an in-guest compiler. A logged
 \texttt{/dev/urandom} seed makes the choices reproducible through
@@ -83,8 +83,8 @@ print or symbolize synchronously. Four CPU-affined legitimate readers operate
 across transitions without rejection. In a bounded local run, forty healthy
 generations produced 39 traps and 38 reclamations, and four stale-call phases
 blocked all $1+1+4+64=70$ calls and recorded 70 hits. All 40 entry addresses
-were distinct with no period-3 cycle; entry offsets ranged from \texttt{0x196}
-to \texttt{0x10c6} with empirical Shannon entropy 5.272 bits over that sample.
+were distinct with no period-3 cycle; entry offsets ranged from \texttt{0x2a6}
+to \texttt{0x10026} with empirical Shannon entropy 5.272 bits over that sample.
 The unprotected 64-call phase instead executed the stale body 64 times and read
 the static banner successfully. A run using the default no-cap scheduler also
 remained active beyond generation 12 with two resident generation modules.
@@ -584,8 +584,8 @@ malformed or unsupported inputs are rejected without partial artifacts.
 The scheduler optionally selects a different known template for dummy spacers.
 Spacers require exactly one NOBITS \path{.evasive_spacer} section and change
 only that section's extent and identity, rather than inserting text. NOP pad and
-NOBITS extent come from a logged-seed xorshift32 schedule over 257 choices,
-0--4096 bytes in 16-byte increments, while spacer counts span 0--8. The helper,
+NOBITS extent come from a logged-seed xorshift32 schedule over 4097 slots,
+0--65536 bytes in 16-byte increments, while spacer counts span 0--8. The helper,
 trace analysis, and statistics are retained as runtime evidence.
 
 \subsection{Demo Init Script and Attacker}
@@ -708,26 +708,30 @@ After lp\_40, only lp\_40 and trapped lp\_39 remained loaded. The earlier 38
 carriers were reclaimed, and every spacer batch was drained:
 
 \begin{lstlisting}
-[ENTROPY] input_seed=0x165b090f source=/dev/urandom
-[GEN_PADDING] lp_40 text_prefix_bytes=992
-lp_40: new_func at ffffffffc0252556
-lp_40: entry_offset=0x556
+[ENTROPY] input_seed=0xa8a046ca source=/dev/urandom
+[GEN_PADDING] lp_40 text_prefix_bytes=60704
+lp_40: new_func at ffffffffc0347e96
+lp_40: entry_offset=0xee96
 [RETIRE] lp_38 unloaded after lp_40 convergence
 [RESIDENT] live_generation_modules=2 current=lp_40 trapped_predecessor=lp_39
-[STRESS] multi-vCPU legitimate in-transition calls: OK calls=16747 transition_observations=6320 rejected=0
+[STRESS] multi-vCPU legitimate in-transition calls: OK calls=15200 transition_observations=3800 rejected=0
 
-[OFFSET_STATS] generations=40 min_entry_offset=0x196 max_entry_offset=0x10c6
+[OFFSET_STATS] generations=40 min_entry_offset=0x2a6 max_entry_offset=0x10026
                distinct_offset_values=39 shannon_entropy_bits=5.271928094887363
                distinct_entry_addresses=40 period_3_cycle=absent
 \end{lstlisting}
 
 All generation health reports were ready, converged, and unoptimized. The
 entry-offset alignment residue remained six modulo 16, rather than being
-incorrectly rounded to zero. The offset sample ranged from \texttt{0x196} to
-\texttt{0x10c6}, with 39 distinct values and empirical Shannon entropy of
-5.272 bits over those 40 samples. These statistics describe the recorded seed
-and run, not hardcoded future values or a timing benchmark. The 16,747 valid
-legitimate reads included 6,320 observations during livepatch transitions and
+incorrectly rounded to zero. Prefix sizes ranged from 304 to 65200 bytes,
+spanning 64896 bytes, while the corresponding entry offsets ranged from
+\texttt{0x2a6} to \texttt{0x10026}, with 39 distinct values and empirical
+Shannon entropy of 5.272 bits over those 40 samples. No duplicate event
+occurred, so no full-range exception was required. Where a single duplicate
+does occur, the checker permits it only if the observed prefixes cover both
+0 and 65536; it never retries the run to manufacture an acceptable trace. These statistics describe the recorded seed
+and run, not hardcoded future values or a timing benchmark. The 15,200 valid
+legitimate reads included 3,800 observations during livepatch transitions and
 zero rejections. Final teardown disabled the livepatch and unloaded current and
 predecessor without leaks.
 
@@ -778,7 +782,7 @@ The four protected workload summaries and final read-only status were:
 [ATTACKER_TEST] phase=immediate-unload calls=1 rejected=1 succeeded=0 other=0 done=1 hits_before=1 hits_after=2 hit_delta=1
 [ATTACKER_TEST] phase=delayed-unload calls=4 rejected=4 succeeded=0 other=0 done=1 hits_before=2 hits_after=6 hit_delta=4
 [ATTACKER_TEST] phase=repeated calls=64 rejected=64 succeeded=0 other=0 done=1 hits_before=6 hits_after=70 hit_delta=64
-[TRAP_STATUS] name=lp_40 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=70 unexpected_post_hits=0 sequence=70 caller=0xffffffffc025a0ce cpu=3
+[TRAP_STATUS] name=lp_40 state=ready transition_complete=1 timed_out=0 registered=1 armed=1 optimized=0 error=0 hits=70 unexpected_post_hits=0 sequence=70 caller=0xffffffffc03230ce cpu=2
 \end{lstlisting}
 
 Exactly $1+1+4+64=70$ calls returned \texttt{-EACCES}; no protected phase

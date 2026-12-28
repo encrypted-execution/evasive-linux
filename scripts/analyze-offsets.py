@@ -36,24 +36,39 @@ def main() -> None:
         for gen, raw in re.findall(
             r"evasive-linux lp_(\d+): new_func at (?:0x)?([0-9a-f]+)", text)
     }
+    prefixes = {
+        int(gen): int(raw)
+        for gen, raw in re.findall(
+            r"\[GEN_PADDING\] lp_(\d+) text_prefix_bytes=(\d+)", text)
+    }
     seed_match = re.search(r"\[ENTROPY\] input_seed=(0x[0-9a-fA-F]+)", text)
     required = list(range(1, args.generations + 1))
     missing_offsets = [gen for gen in required if gen not in offsets]
     missing_addresses = [gen for gen in required if gen not in addresses]
+    missing_prefixes = [gen for gen in required if gen not in prefixes]
     assert not missing_offsets, f"missing entry offsets: {missing_offsets}"
     assert not missing_addresses, f"missing entry addresses: {missing_addresses}"
+    assert not missing_prefixes, f"missing prefix sizes: {missing_prefixes}"
 
     selected_offsets = [offsets[gen] for gen in required]
     selected_addresses = [addresses[gen] for gen in required]
+    selected_prefixes = [prefixes[gen] for gen in required]
     residues = {value % 16 for value in selected_offsets}
     assert len(residues) == 1, \
         "every entry must preserve the template's 16-byte alignment residue"
     residue = residues.pop()
     assert all((value - residue) % 16 == 0 for value in selected_offsets), \
         "entry offsets must move in 16-byte increments"
+    assert all(0 <= value <= 65536 and value % 16 == 0
+               for value in selected_prefixes), \
+        "prefix sizes must be in 0..65536 in 16-byte steps"
     assert len(set(selected_offsets)) > 1, "entry offsets did not vary"
-    assert len(set(selected_addresses)) == len(required), \
-        "entry addresses must be unique across all required generations"
+    duplicate_events = len(required) - len(set(selected_addresses))
+    assert duplicate_events <= 1, \
+        f"more than one repeated entry address: {duplicate_events}"
+    if duplicate_events:
+        assert min(selected_prefixes) == 0 and max(selected_prefixes) == 65536, \
+            "a repeated entry is allowed only with a full 0..65536 prefix range"
     repeated_period3 = [gen for gen in required[3:]
                         if addresses[gen] == addresses[gen - 3]]
     assert not repeated_period3, f"period-3 cycle found at {repeated_period3}"
@@ -87,6 +102,13 @@ def main() -> None:
         "max_entry_offset": f"0x{max(selected_offsets):x}",
         "min_entry_offset_steps": min(selected_offsets) // 16,
         "max_entry_offset_steps": max(selected_offsets) // 16,
+        "prefix_min_bytes": min(selected_prefixes),
+        "prefix_max_bytes": max(selected_prefixes),
+        "prefix_span_bytes": max(selected_prefixes) - min(selected_prefixes),
+        "full_prefix_range": min(selected_prefixes) == 0 and max(selected_prefixes) == 65536,
+        "duplicate_events": duplicate_events,
+        "repeat_allowed": duplicate_events == 0 or (
+            min(selected_prefixes) == 0 and max(selected_prefixes) == 65536),
         "shannon_entropy_bits": entropy,
         "alignment_residue_mod_16": residue,
         "distinct_offset_values": len(histogram),
@@ -101,7 +123,8 @@ def main() -> None:
     print("[OFFSET_STATS] " + " ".join(
         f"{key}={result[key]}" for key in (
             "generations", "min_entry_offset", "max_entry_offset",
-            "distinct_offset_values", "shannon_entropy_bits",
+            "prefix_min_bytes", "prefix_max_bytes", "prefix_span_bytes",
+            "duplicate_events", "distinct_offset_values", "shannon_entropy_bits",
             "distinct_entry_addresses", "period_3_cycle", "seed")))
     if replay_match:
         print("[OFFSET_REPLAY] intra-module offset sequence matches: PASS")

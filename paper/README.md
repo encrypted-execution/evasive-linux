@@ -38,7 +38,7 @@ Zenodo record. The v1.0 PDF on Zenodo is unchanged.
 The working source documents random replacement-entry placement as well as
 continuous replacement and bounded reclamation. Each iteration loads a seeded
 0–8 NOBITS allocator spacers, then instantiates the carrier with a seeded
-0–4096-byte NOP prefix in 16-byte increments. The instantiator correctly updates
+0–65536-byte NOP prefix in 16-byte increments. The instantiator correctly updates
 ELF section metadata, symbols, and supported relocations without an in-guest
 compiler. Spacers drain after convergence and on failure paths. A logged
 `/dev/urandom` seed permits deterministic replay, not a secrecy claim.
@@ -127,9 +127,11 @@ continuous scheduler.
 Exact current behavioral excerpts distinguish an earlier five-placement
 lifecycle baseline from this randomized-allocation revision. The bounded trace
 has 40 healthy generations, 39 traps, 38 reclamations, 40 distinct full entry
-addresses, and no period-3 cycle. Entry offsets range from `0x196` to
-`0x10c6`, with 39 distinct values and empirical Shannon entropy 5.272 bits over
-the 40-entry sample; the analysis preserves the template's nonzero alignment
+addresses, and no period-3 cycle. Entry offsets range from `0x2a6` to
+`0x10026`, with 39 distinct values and empirical Shannon entropy 5.272 bits over
+the 40-entry sample. Prefix sizes span 304 to 65200 bytes. One duplicate event
+is permitted only when the recorded prefix includes both 0 and 65536; the
+analysis does not retry for an aesthetically clean trace. the analysis preserves the template's nonzero alignment
 residue rather than treating absolute offset as a multiple of 16. Its protected
 phase counts `1 + 1 + 4 + 64 = 70`, all rejected with `hits=70 sequence=70`;
 the unprotected stale-body phase is 64/64 successful with zero hits, and the
